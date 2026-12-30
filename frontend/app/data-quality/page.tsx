@@ -9,11 +9,12 @@ import { LoadingState } from "@/components/shared/loading-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { ingestionApi } from "@/lib/api-client";
-import type { QuarantineRecordItem, SourceSystemType } from "@/types/api";
+import { diagnosticsApi, ingestionApi } from "@/lib/api-client";
+import type { DataDriftResponse, QuarantineRecordItem, SourceSystemType } from "@/types/api";
 
 export default function DataQualityPage() {
   const [items, setItems] = useState<QuarantineRecordItem[]>([]);
+  const [drift, setDrift] = useState<DataDriftResponse | null>(null);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -25,13 +26,17 @@ export default function DataQualityPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await ingestionApi.listQuarantine({
-        source_system: (sourceFilter || undefined) as SourceSystemType | undefined,
-        failure_code: failureFilter || undefined,
-        limit: 200,
-      });
+      const [res, driftRes] = await Promise.all([
+        ingestionApi.listQuarantine({
+          source_system: (sourceFilter || undefined) as SourceSystemType | undefined,
+          failure_code: failureFilter || undefined,
+          limit: 200,
+        }),
+        diagnosticsApi.getDrift(),
+      ]);
       setItems(res.items);
       setTotal(res.total);
+      setDrift(driftRes);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load quarantine records.");
     } finally {
@@ -78,6 +83,27 @@ export default function DataQualityPage() {
 
       {loading ? <LoadingState label="Loading quarantine records..." /> : null}
       {error ? <ErrorState message={error} onRetry={() => void load()} /> : null}
+
+      {drift && drift.total_drift_signals > 0 ? (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-xs">
+              Data Contract Drift Signals ({drift.total_drift_signals})
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-1.5 text-xs">
+            {drift.findings.map((f, idx) => (
+              <div
+                key={idx}
+                className="flex items-center justify-between rounded border border-[#1f2b3e] bg-[#151e2e]/40 px-3 py-2"
+              >
+                <span className="text-[#eef2f7]">{String(f.plain_english)}</span>
+                <Badge variant="cyan">{String(f.drift_type)}</Badge>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      ) : null}
 
       {!loading && items.length === 0 ? (
         <EmptyState

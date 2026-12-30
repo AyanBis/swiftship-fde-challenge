@@ -8,7 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models.ingestion import QuarantineRecord
-from app.models.logistics import Order
+from app.models.logistics import Invoice, Order, TrackingEvent
 from app.models.reconciliation import FinancialImpact, ReconciliationException
 
 
@@ -96,6 +96,39 @@ def build_financial_summary(session: Session) -> dict[str, Any]:
     )
     overcharges_count = by_category_cnt.get("BILLING_OVERCHARGE", 0)
 
+    # Compute exact dataset observation window (never claim a short sample is a monthly loss)
+    min_ship, max_ship = session.execute(
+        select(func.min(Order.shipped_at), func.max(Order.shipped_at))
+    ).first() or (None, None)
+    min_inv, max_inv = session.execute(
+        select(func.min(Invoice.invoice_date), func.max(Invoice.invoice_date))
+    ).first() or (None, None)
+    starts = [d for d in (min_ship, min_inv) if d is not None]
+    ends = [d for d in (max_ship, max_inv) if d is not None]
+    window_start = min(starts) if starts else None
+    window_end = max(ends) if ends else None
+    window_days = (
+        round((window_end - window_start).total_seconds() / 86400, 2)
+        if window_start and window_end
+        else 0.0
+    )
+
+    potential_ap_recovery = (
+        by_impact_type.get("OVERCHARGE_EXPOSURE", Decimal("0.0000"))
+        + by_impact_type.get("INVALID_BILLING_EXPOSURE", Decimal("0.0000"))
+        + by_impact_type.get("DUPLICATE_BILLING_EXPOSURE", Decimal("0.0000"))
+    ).quantize(Decimal("0.0001"))
+    sla_penalty_exposure = by_impact_type.get(
+        "SLA_PENALTY_EXPOSURE", Decimal("0.0000")
+    ).quantize(Decimal("0.0001"))
+    non_financial_ops_count = sum(
+        1 for e in exceptions if e.exception_category == "STALLED_SHIPMENT"
+    ) + sum(
+        1
+        for e in exceptions
+        if e.exception_code in ("ORPHAN_TRACKING_EVENT", "CONTRADICTORY_STATUS")
+    )
+
     return {
         "currency": "USD",
         "total_orders": total_orders,
@@ -105,6 +138,22 @@ def build_financial_summary(session: Session) -> dict[str, Any]:
         "overcharges_count": overcharges_count,
         "quarantined_open": quarantined_open,
         "total_exposure_usd": str(total_exposure.quantize(Decimal("0.0001"))),
+        "observation_window": {
+            "start_at": window_start.isoformat() if window_start else None,
+            "end_at": window_end.isoformat() if window_end else None,
+            "window_days": window_days,
+            "is_full_month": window_days >= 28.0,
+        },
+        "financial_distinction": {
+            "potential_ap_recovery_usd": str(potential_ap_recovery),
+            "sla_penalty_exposure_usd": str(sla_penalty_exposure),
+            "non_financial_operational_risk_count": non_financial_ops_count,
+            "note": (
+                "Potential AP Recovery represents historical disputed carrier charges; "
+                "SLA Penalty Exposure represents contractual/illustrative penalty risk; "
+                "identification does not mean funds are already recovered."
+            ),
+        },
         "by_category": by_category,
         "by_carrier": by_carrier,
         "by_customer_tier": by_tier,

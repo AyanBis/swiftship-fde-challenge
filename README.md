@@ -90,7 +90,12 @@ cd frontend && npm run typecheck && npm run test && npm run build
 
 ## Submission Checklist & Deployment Status
 
-- [x] Phase 0–4 backend, database migrations, seed dataset, reconciliation engine, and Next.js dashboard complete and tested locally.
-- [x] `CUSTOMER_HANDOVER.md`, `TOP_THREE_DIAGNOSES.md`, `CUSTOMER_EMAILS.md` grounded against PostgreSQL.
-- [ ] **GitHub Repository URL**: Push repository to public GitHub and record URL here.
-- [ ] **Vercel + Supabase Production Deployment**: Configure `DATABASE_URL`, `DIRECT_DATABASE_URL`, `BLOB_READ_WRITE_TOKEN` in Vercel, run `alembic upgrade head` against Supabase, deploy via `vercel --prod`, and verify public URL.
+- **Public GitHub Repository**: `https://github.com/AyanBis/swiftship-fde-challenge` (`main`)
+- **Live Dashboard URL**: Pending Vercel Dashboard deployment (see [docs/PHASE_5C_DEPLOYMENT_ACCEPTANCE_REPORT.md](docs/PHASE_5C_DEPLOYMENT_ACCEPTANCE_REPORT.md))
+- **Demo Dataset Disclaimer**: All orders, tracking events, invoices, and `carrier_policies` rates/penalties are **100% synthetic** across a ~9.8-day observation window (`2026-12-01` to `2026-12-11`) and do not represent actual SwiftShip operational data or contracts.
+- **Limitations**: Vercel Serverless Functions enforce a 4.5 MB request body ceiling (enforced at 4 MB in `parser.py`); mutating endpoints require `X-API-Key` when `APP_ENV=production`.
+
+- [x] Phase 0–5C backend, Supabase PostgreSQL migrations, seed dataset, reconciliation engine, Control Tower, Drift detection, and Next.js dashboard complete and tested.
+- [x] `CUSTOMER_HANDOVER.md`, `TOP_THREE_DIAGNOSES.md`, `CUSTOMER_EMAILS.md`, and all `docs/ANTBOX_*_ACCEPTANCE.md` reports grounded and verified.
+- [x] Public GitHub repository published (`https://github.com/AyanBis/swiftship-fde-challenge`).
+- [ ] **Vercel + Blob Production Deployment**: Import `AyanBis/swiftship-fde-challenge` in Vercel, attach Vercel Blob, set production env vars, and verify public URL.

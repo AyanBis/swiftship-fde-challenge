@@ -84,7 +84,13 @@ export function ExceptionDetailPanel({
           </div>
         </CardHeader>
         <CardContent className="space-y-3 text-xs">
-          <p className="text-[#eef2f7]">{detail.summary}</p>
+          <p className="text-[#eef2f7]">{detail.why_raised || detail.summary}</p>
+          {detail.recommended_action ? (
+            <div className="rounded-md border border-cyan-500/20 bg-cyan-500/5 px-3 py-2 text-[11px] text-cyan-200">
+              <span className="font-semibold">Recommended Next Action: </span>
+              {detail.recommended_action}
+            </div>
+          ) : null}
           {error ? <p className="text-rose-400">{error}</p> : null}
           {detail.financial_impacts.length > 0 ? (
             <div className="rounded-md border border-[#1f2b3e] bg-[#151e2e]/60 p-3">

@@ -320,6 +320,12 @@ def get_reconciliation_exception(
             }
         )
 
+    recommended_map = {
+        "SLA_BREACH": "Escalate carrier transit performance and review SLA penalty eligibility under applicable policy.",
+        "BILLING_OVERCHARGE": "Place disputed invoice on AP hold and issue carrier dispute notice with contracted rate evidence.",
+        "STALLED_SHIPMENT": "Initiate carrier hub trace immediately and send proactive status update to customer.",
+        "ORPHAN_OR_CONFLICT": "Hold settlement and verify source order/tracking identifiers with ERP and carrier operations.",
+    }
     base = _serialize_exception(exc)
     return ExceptionDetailResponse(
         **base.model_dump(),
@@ -327,6 +333,11 @@ def get_reconciliation_exception(
         invoice_snapshots=invoice_snaps,
         tracking_snapshots=tracking_snaps,
         policy_snapshot=policy_snap,
+        why_raised=exc.summary,
+        recommended_action=recommended_map.get(
+            exc.exception_category,
+            "Review underlying ERP, tracking, and invoice evidence.",
+        ),
     )
 
 

@@ -95,7 +95,7 @@ export function Sidebar({ mobileOpen, onClose }: SidebarProps) {
       <div className="border-t border-[#1f2b3e] px-4 py-3 text-[11px] text-[#64748b]">
         <div className="flex items-center justify-between">
           <span>Platform</span>
-          <span className="font-mono text-[#98a6bc]">Phase 0</span>
+          <span className="font-mono text-[#98a6bc]">v0.1.0</span>
         </div>
       </div>
     </div>

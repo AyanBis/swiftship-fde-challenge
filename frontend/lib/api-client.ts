@@ -1,6 +1,8 @@
 import type {
   ApiErrorEnvelope,
+  ControlTowerResponse,
   DatabaseHealthResponse,
+  DataDriftResponse,
   ExceptionCategory,
   ExceptionDetailResponse,
   ExceptionListItem,
@@ -231,4 +233,10 @@ export const reconciliationApi = {
       `/api/v1/reconciliation/audit-logs${suffix}`,
     );
   },
+};
+
+export const diagnosticsApi = {
+  getControlTower: () =>
+    apiFetch<ControlTowerResponse>("/api/v1/diagnostics/control-tower"),
+  getDrift: () => apiFetch<DataDriftResponse>("/api/v1/diagnostics/drift"),
 };

@@ -169,6 +169,18 @@ export interface ReconciliationSummaryResponse {
   overcharges_count: number;
   quarantined_open: number;
   total_exposure_usd: string;
+  observation_window?: {
+    start_at: string | null;
+    end_at: string | null;
+    window_days: number;
+    is_full_month: boolean;
+  };
+  financial_distinction?: {
+    potential_ap_recovery_usd: string;
+    sla_penalty_exposure_usd: string;
+    non_financial_operational_risk_count: number;
+    note: string;
+  };
   by_category: Array<{
     category: string;
     exception_count: number;
@@ -231,6 +243,30 @@ export interface ExceptionDetailResponse extends ExceptionListItem {
   invoice_snapshots: Array<Record<string, unknown>>;
   tracking_snapshots: Array<Record<string, unknown>>;
   policy_snapshot: Record<string, unknown> | null;
+  why_raised?: string;
+  recommended_action?: string;
+}
+
+export interface ControlTowerResponse {
+  reference_time: string;
+  feeds: Array<{
+    source_system: string;
+    status: string;
+    last_ingested_at: string | null;
+    hours_since_last: number | null;
+    is_stale: boolean;
+  }>;
+  stale_feeds: string[];
+  total_source_rows: number;
+  total_quarantined_rows: number;
+  quarantine_rate_pct: string;
+  open_critical_high_exceptions: number;
+  current_exposure_usd: string;
+}
+
+export interface DataDriftResponse {
+  total_drift_signals: number;
+  findings: Array<Record<string, unknown>>;
 }
 
 export interface PaginatedRunsResponse {

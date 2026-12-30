@@ -76,6 +76,8 @@ class ReconciliationSummaryResponse(BaseModel):
     overcharges_count: int = 0
     quarantined_open: int = 0
     total_exposure_usd: str
+    observation_window: dict[str, Any] = Field(default_factory=dict)
+    financial_distinction: dict[str, Any] = Field(default_factory=dict)
     by_category: list[CategoryBreakdownItem]
     by_carrier: list[CarrierBreakdownItem]
     by_customer_tier: list[TierBreakdownItem]
@@ -130,6 +132,8 @@ class ExceptionDetailResponse(ExceptionListItem):
     invoice_snapshots: list[dict[str, Any]] = Field(default_factory=list)
     tracking_snapshots: list[dict[str, Any]] = Field(default_factory=list)
     policy_snapshot: dict[str, Any] | None = None
+    why_raised: str = ""
+    recommended_action: str = ""
 
 
 class AuditLogItem(BaseModel):
