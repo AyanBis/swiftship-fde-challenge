@@ -1,8 +1,9 @@
 # SWIFTSHIP — Final Submission Readiness Report
 
 **Repository:** `https://github.com/AyanBis/swiftship-fde-challenge` (`main`)  
+**Live Production URL:** `https://swiftship-fde-challenge.vercel.app` (deployed from commit `f231f45`)  
 **Database:** Supabase PostgreSQL (`rwiytqsmyuxiaopuzklu`, Alembic `32f984b4cea4`)  
-**Deployment Status:** Ready for Vercel Dashboard deployment (not yet deployed to a public URL).
+**Deployment Status:** Live on Vercel Services with Supabase PostgreSQL & Private Vercel Blob (`swiftship-blob`).
 
 ---
 
@@ -11,7 +12,7 @@
 - **Part A — Messy Data Ingestion (`15/15` scope)**: **PASS** (`100` orders, `285` tracking events, `99` invoices, `6` webhook duplicates, `17` quarantined records with exact `errors_json`, FX normalization to USD, idempotent batching, 4 MB Vercel-safe upload limit).
 - **Part B — Reconciliation & Financial Impact (`20/20` scope)**: **PASS** (`48` exceptions, `$1,196.8080 USD` across `~9.8` days verified locally and on live Supabase Run `4f32996e-4392-4fc2-a005-fdc7a1a0fb4b`, zero double-counting, Top 3 corrective actions ranked).
 - **Part C — Root-Cause Diagnosis & Customer Emails (`15/15` scope)**: **PASS** (`TOP_THREE_DIAGNOSES.md`, `CUSTOMER_EMAILS.md`, `scripts/validate_email_grounding.py` passes against PostgreSQL).
-- **Part D — Customer Handover & Live Dashboard (`20/20` scope)**: **PARTIAL** (`CUSTOMER_HANDOVER.md` complete; Next.js dashboard + all 8 operational routes verified locally via Playwright E2E; public Vercel URL pending deployment).
+- **Part D — Customer Handover & Live Dashboard (`20/20` scope)**: **PASS** (`CUSTOMER_HANDOVER.md` complete; live dashboard at `https://swiftship-fde-challenge.vercel.app` verified via Playwright E2E and public API/security acceptance tests).
 
 ---
 
@@ -32,9 +33,9 @@
 - **Frontend TypeScript (`tsc --noEmit`)**: **PASSED** (0 errors).
 - **Frontend Unit Tests (`vitest run`)**: **2 passed, 0 failed**.
 - **Frontend Production Build (`next build`)**: **PASSED** (12 routes).
-- **Playwright E2E (`npx playwright test`)**: **6 passed, 0 failed** (all 8 routes + 5 end-to-end journeys, tested locally).
+- **Playwright E2E (`PLAYWRIGHT_BASE_URL=https://swiftship-fde-challenge.vercel.app npx playwright test`)**: **6 passed, 0 failed** (`6.1s` against live production URL).
 - **Live Supabase Baseline (Phase 5A)**: **VERIFIED** (Run `4f32996e-4392-4fc2-a005-fdc7a1a0fb4b`, `48` exceptions, `$1,196.8080 USD`, untouched).
-- **Public Vercel Deployment**: **NOT YET DEPLOYED** (Part D remains `PARTIAL` until deployed and verified publicly).
+- **Public Vercel Deployment**: **VERIFIED** (`https://swiftship-fde-challenge.vercel.app` — `/api/health` 200, `/api/health/db` 200 connected, unauthenticated mutations 401, Part D **PASS**).
 
 ---
 

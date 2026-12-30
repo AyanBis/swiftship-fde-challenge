@@ -1,6 +1,6 @@
 # SWIFTSHIP — Part D Acceptance Report (Customer Handover & Live Dashboard)
 
-**Status:** PARTIAL (Handover & Local Dashboard PASS; Public Vercel URL Pending Deployment)
+**Status:** PASS (Publicly Deployed & Verified at `https://swiftship-fde-challenge.vercel.app`)
 
 - **Customer Handover Pack** ([CUSTOMER_HANDOVER.md](../CUSTOMER_HANDOVER.md), [CUSTOMER_HANDOVER.md](CUSTOMER_HANDOVER.md)):
   - 1–2 page plain-English executive pack for SwiftShip's VP of Operations.
