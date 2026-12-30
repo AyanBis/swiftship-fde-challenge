@@ -18,8 +18,15 @@ def require_mutation_access(
     request: Request,
     x_api_key: str | None = Header(default=None, alias="X-API-Key"),
 ) -> None:
-    """Enforce ADMIN_API_KEY when configured and apply per-client rate limiting."""
+    """Enforce ADMIN_API_KEY (fail-closed in production) and apply per-client rate limiting."""
     settings = get_settings()
+
+    if settings.app_env == "production" and not settings.admin_api_key:
+        raise AppError(
+            message="Production mutation authentication (ADMIN_API_KEY) is not configured.",
+            code="AUTH_UNCONFIGURED",
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
 
     if settings.admin_api_key:
         if not x_api_key or not hmac.compare_digest(x_api_key, settings.admin_api_key):

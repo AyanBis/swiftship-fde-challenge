@@ -70,7 +70,7 @@ Executes `SELECT 1` against PostgreSQL using the configured `DATABASE_URL`.
 
 ## 3. Implemented Ingestion Endpoints (Phase 2)
 
-- `POST /api/v1/ingestion/upload` — Multipart upload (`source_system`, `file` CSV/JSON). Enforces size bounds (10 MB / 10,000 rows), UTF-8, content-based format detection, SHA-256 batch idempotency, FX normalization to USD, and per-record quarantine.
+- `POST /api/v1/ingestion/upload` — Multipart upload (`source_system`, `file` CSV/JSON). Enforces size bounds (4 MB — safely below Vercel's 4.5 MB Function limit — and 10,000 rows), UTF-8, content-based format detection, SHA-256 batch idempotency, FX normalization to USD, and per-record quarantine. Requires `X-API-Key` when `ADMIN_API_KEY` is configured (mandatory in `production`).
 - `POST /api/v1/ingestion/batches` — Programmatic JSON batch submission (`source_system`, `file_name`, `records`).
 - `GET /api/v1/ingestion/batches` — Paginated batch history (`source_system`, `status`, `limit`, `offset`).
 - `GET /api/v1/ingestion/batches/{batch_id}` — Detailed batch status, duration, and record counts.

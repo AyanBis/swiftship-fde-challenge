@@ -11,7 +11,7 @@ from fastapi import status
 
 from app.core.exceptions import AppError
 
-MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB bounded upload limit
+MAX_UPLOAD_BYTES = 4 * 1024 * 1024  # 4 MB limit (safely below Vercel's 4.5 MB Function limit)
 MAX_RECORDS_PER_BATCH = 10_000
 ALLOWED_EXTENSIONS = {".csv", ".json"}
 

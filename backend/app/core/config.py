@@ -92,10 +92,16 @@ class Settings(BaseSettings):
         missing: list[str] = []
         if self.require_db_on_startup and not self.database_url:
             missing.append("DATABASE_URL")
+        if self.app_env == "production" and not self.admin_api_key:
+            missing.append("ADMIN_API_KEY")
         if missing:
             raise ConfigurationError(
                 f"Startup blocked. Missing required environment variables: {', '.join(missing)}. "
                 "Copy backend/.env.example to backend/.env and configure valid values."
+            )
+        if self.app_env == "production" and "*" in self.cors_origin_list:
+            raise ConfigurationError(
+                "Startup blocked. Wildcard '*' CORS origin is not permitted in production."
             )
 
 

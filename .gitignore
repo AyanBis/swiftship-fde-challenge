@@ -19,6 +19,7 @@ frontend/.next/
 frontend/out/
 frontend/dist/
 frontend/.vercel/
+frontend/tsconfig.tsbuildinfo
 .vercel/
 npm-debug.log*
 yarn-debug.log*

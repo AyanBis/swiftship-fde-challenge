@@ -107,7 +107,9 @@ export default function IngestionPage() {
               </select>
             </div>
             <div className="flex-1 min-w-[220px]">
-              <label className="mb-1 block text-[11px] text-[#98a6bc]">Source File</label>
+              <label className="mb-1 block text-[11px] text-[#98a6bc]">
+                Source File (Max 4 MB / 10,000 rows)
+              </label>
               <input
                 type="file"
                 accept=".csv,.json"
