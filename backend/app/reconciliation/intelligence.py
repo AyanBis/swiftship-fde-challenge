@@ -96,24 +96,35 @@ def build_financial_summary(session: Session) -> dict[str, Any]:
     )
     overcharges_count = by_category_cnt.get("BILLING_OVERCHARGE", 0)
 
-    # Compute exact dataset observation window (never claim a short sample is a monthly loss)
-    min_ship, max_ship = session.execute(
-        select(func.min(Order.shipped_at), func.max(Order.shipped_at))
-    ).first() or (None, None)
-    min_inv, max_inv = session.execute(
-        select(func.min(Invoice.invoice_date), func.max(Invoice.invoice_date))
-    ).first() or (None, None)
-    starts = [d for d in (min_ship, min_inv) if d is not None]
-    ends = [d for d in (max_ship, max_inv) if d is not None]
-    window_start = min(starts) if starts else None
-    window_end = max(ends) if ends else None
+    # Compute exact dataset observation window across all 3 source systems:
+    # ERP orders (shipped_at, delivered_at, promised_delivery_at, source_updated_at),
+    # Carrier tracking (event_timestamp), and Carrier billing (invoice_date).
+    # Excludes future due_date so payment terms do not inflate the operational window.
+    ts_queries = [
+        select(func.min(Order.shipped_at), func.max(Order.shipped_at)),
+        select(func.min(Order.delivered_at), func.max(Order.delivered_at)),
+        select(func.min(Order.promised_delivery_at), func.max(Order.promised_delivery_at)),
+        select(func.min(Order.source_updated_at), func.max(Order.source_updated_at)),
+        select(func.min(TrackingEvent.event_timestamp), func.max(TrackingEvent.event_timestamp)),
+        select(func.min(Invoice.invoice_date), func.max(Invoice.invoice_date)),
+    ]
+    all_points: list = []
+    for q in ts_queries:
+        lo, hi = session.execute(q).first() or (None, None)
+        if lo is not None:
+            all_points.append(lo)
+        if hi is not None:
+            all_points.append(hi)
+
+    window_start = min(all_points) if all_points else None
+    window_end = max(all_points) if all_points else None
     window_days = (
         round((window_end - window_start).total_seconds() / 86400, 2)
         if window_start and window_end
         else 0.0
     )
 
-    potential_ap_recovery = (
+    historical_disputed_billing = (
         by_impact_type.get("OVERCHARGE_EXPOSURE", Decimal("0.0000"))
         + by_impact_type.get("INVALID_BILLING_EXPOSURE", Decimal("0.0000"))
         + by_impact_type.get("DUPLICATE_BILLING_EXPOSURE", Decimal("0.0000"))
@@ -143,15 +154,18 @@ def build_financial_summary(session: Session) -> dict[str, Any]:
             "end_at": window_end.isoformat() if window_end else None,
             "window_days": window_days,
             "is_full_month": window_days >= 28.0,
+            "sources_included": ["ERP_ORDERS", "CARRIER_TRACKING", "CARRIER_BILLING"],
         },
         "financial_distinction": {
-            "potential_ap_recovery_usd": str(potential_ap_recovery),
+            "historical_disputed_billing_usd": str(historical_disputed_billing),
+            "potential_ap_recovery_usd": str(historical_disputed_billing),
             "sla_penalty_exposure_usd": str(sla_penalty_exposure),
             "non_financial_operational_risk_count": non_financial_ops_count,
+            "monthly_projection_supported": window_days >= 28.0,
             "note": (
-                "Potential AP Recovery represents historical disputed carrier charges; "
-                "SLA Penalty Exposure represents contractual/illustrative penalty risk; "
-                "identification does not mean funds are already recovered."
+                "Historical Disputed Billing / Potential AP Recovery represents one-time "
+                "disputable charges (never multiplied by 30/window_days). SLA Penalty Exposure "
+                "represents illustrative penalty risk. Identification does not mean funds are recovered."
             ),
         },
         "by_category": by_category,

@@ -17,22 +17,24 @@
 
 ## 2. Product Innovations Implemented
 
-1. **Logistics Operations Control Tower** (`GET /api/v1/diagnostics/control-tower`, `/dashboard`)
-2. **Financial Exposure Intelligence** (separating Potential AP Recovery `$511.8080`, Illustrative SLA Penalty Exposure `$685.0000`, Non-Financial Risks `10`, and `~9.8`-day observation window)
+1. **Logistics Operations Control Tower** (`GET /api/v1/diagnostics/control-tower`, `/dashboard`): Separates `cumulative_identified_exposure_usd`, `outstanding_unresolved_exposure_usd`, and `resolved_exposure_usd`, and computes `quarantine_rate_pct` directly from `raw_records` / `quarantine_records` (no retry double-counting).
+2. **Financial Exposure Intelligence** (separating Historical Disputed Billing / Potential One-Time AP Recovery `$511.8080`, Illustrative SLA Penalty Exposure `$685.0000`, Non-Financial Risks `10`, and `9.75`-day observation window across ERP, tracking, and billing timestamps).
 3. **Evidence-First Investigation** (`why_raised`, `recommended_action`, side-by-side ERP/tracking/invoice/policy/FX)
 4. **Deterministic Corrective Action Prioritization**
-5. **Data Contract Drift Detection** (`GET /api/v1/diagnostics/drift`, `/data-quality`)
+5. **Data Contract Drift Detection** (`GET /api/v1/diagnostics/drift`, `/data-quality`): Detects unexpected/renamed columns, missing required columns, unexpected event types (`INVALID_ENUM`), unsupported currencies, and date/amount validation drift.
 
 ---
 
 ## 3. Verification Evidence (Run Twice After Final Code Changes)
 
-- **Backend (`cd backend && .venv/bin/pytest`)**: **42 passed, 0 failed** (Run 1 & Run 2).
+- **Backend (`cd backend && .venv/bin/pytest`)**: **50 passed, 0 failed** (Run 1 & Run 2).
 - **Email Grounding (`scripts/validate_email_grounding.py`)**: **PASSED**.
 - **Frontend TypeScript (`tsc --noEmit`)**: **PASSED** (0 errors).
 - **Frontend Unit Tests (`vitest run`)**: **2 passed, 0 failed**.
 - **Frontend Production Build (`next build`)**: **PASSED** (12 routes).
-- **Playwright E2E (`npx playwright test`)**: **6 passed, 0 failed** (all 8 routes + 5 end-to-end journeys).
+- **Playwright E2E (`npx playwright test`)**: **6 passed, 0 failed** (all 8 routes + 5 end-to-end journeys, tested locally).
+- **Live Supabase Baseline (Phase 5A)**: **VERIFIED** (Run `4f32996e-4392-4fc2-a005-fdc7a1a0fb4b`, `48` exceptions, `$1,196.8080 USD`, untouched).
+- **Public Vercel Deployment**: **NOT YET DEPLOYED** (Part D remains `PARTIAL` until deployed and verified publicly).
 
 ---
 

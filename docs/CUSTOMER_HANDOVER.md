@@ -8,10 +8,9 @@
 
 ## 1. Executive Diagnosis — Where the Money Is Going
 
-Our reconciliation of SwiftShip's three disconnected systems (100 valid ERP orders, 285 valid carrier tracking events, and 99 valid billing records across a **~9.8-day sample observation window** from `2026-12-01` to `2026-12-11`, using illustrative demo rate/SLA policies) identified **48 operational and billing exceptions** representing **`$1,196.8080 USD`** in total sample-window financial exposure.
+Our reconciliation of SwiftShip's three disconnected systems (100 valid ERP orders, 285 valid carrier tracking events, and 99 valid billing records across a **`9.75`-day sample observation window** from `2026-12-01T08:00:00Z` to `2026-12-11T02:00:00Z`, using illustrative demo rate/SLA policies) identified **48 operational and billing exceptions** representing **`$1,196.8080 USD`** in cumulative sample-window exposure.
 
-> **Monthly Savings Opportunity Note:** Because this dataset spans ~9.8 days rather than a full 30-day calendar month, `$1,196.8080 USD` is **not** a verified monthly loss. Once 30 days of live SwiftShip data are ingested, monthly savings opportunity will be computed deterministically as:  
-> `Projected 30-Day Opportunity = (Observed Period Exposure / Observed Window Days) × 30` (and separated between one-time AP recovery vs. recurring SLA penalty avoidance).
+> **Monthly Savings Opportunity Note:** Because this dataset spans `9.75` days rather than a full 30-day calendar month, `$1,196.8080 USD` is **not** a monthly loss. Historical one-time AP recovery (`$511.8080 USD`) is never extrapolated by `30 / 9.75`. Only recurring SLA penalty avoidance can be projected once 30+ days of live contracted data exist (`Recurring Monthly SLA Risk = (Observed SLA Exposure / Observed Window Days) × 30`).
 
 ### Exposure by Exception Category
 | Category | Exceptions | Financial Exposure (USD) | Nature of Value |

@@ -103,6 +103,7 @@ def ingest_source_bytes(
         metadata_json={
             "storage_provider": artifact.provider,
             "unexpected_columns": parsed.unexpected_columns,
+            "missing_required_columns": parsed.missing_required_columns,
         },
     )
 

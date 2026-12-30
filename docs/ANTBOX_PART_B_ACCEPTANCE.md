@@ -11,5 +11,5 @@
   - Total persisted `financial_impacts` ledger sum = **`$1,196.8080 USD`** (`DHL`: `$499.7198`, `FEDEX`: `$349.5920`, `UPS`: `$347.4962`).
   - Zero duplicate `impact_key` rows; zero double-counting across overlapping categories.
 - **Observation Window & Distinction**:
-  - Sample spans `~9.8` days (`2026-12-01` to `2026-12-11`), separated into Potential AP Recovery (`$511.8080`), Illustrative SLA Penalty Exposure (`$685.0000`), and Non-Financial Operational Risks (`10` records).
+  - Sample spans `9.75` days (`2026-12-01T08:00:00Z` to `2026-12-11T02:00:00Z` across ERP, tracking, and billing), separated into Historical Disputed Billing / Potential One-Time AP Recovery (`$511.8080`), Illustrative SLA Penalty Exposure (`$685.0000`), and Non-Financial Operational Risks (`10` records). One-time recoveries are never multiplied by `30 / 9.75`.
 - **Top 3 Corrective Actions**: `SLA_BREACH_ENTERPRISE` (`$490.0000`), `SLA_BREACH_STANDARD` (`$195.0000`), `ORPHAN_INVOICE` (`$168.0000`).

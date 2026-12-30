@@ -261,6 +261,9 @@ export interface ControlTowerResponse {
   total_quarantined_rows: number;
   quarantine_rate_pct: string;
   open_critical_high_exceptions: number;
+  cumulative_identified_exposure_usd?: string;
+  outstanding_unresolved_exposure_usd?: string;
+  resolved_exposure_usd?: string;
   current_exposure_usd: string;
 }
 

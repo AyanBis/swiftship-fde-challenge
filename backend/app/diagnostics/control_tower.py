@@ -8,7 +8,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models.ingestion import IngestionBatch, QuarantineRecord
+from app.models.ingestion import IngestionBatch, QuarantineRecord, RawRecord
 from app.models.reconciliation import FinancialImpact, ReconciliationException
 
 FEED_STALE_THRESHOLD = timedelta(hours=24)
@@ -67,10 +67,10 @@ def build_control_tower_summary(
                 }
             )
 
-    total_rows = session.scalar(select(func.sum(IngestionBatch.total_records))) or 0
-    total_quarantined = (
-        session.scalar(select(func.sum(IngestionBatch.quarantined_records))) or 0
-    )
+    # Count directly from raw_records and quarantine_records (unique constraints prevent
+    # double-counting across interrupted-batch retries or duplicate batch submissions).
+    total_rows = session.scalar(select(func.count(RawRecord.id))) or 0
+    total_quarantined = session.scalar(select(func.count(QuarantineRecord.id))) or 0
     quarantine_rate_pct = (
         str(
             (
@@ -90,8 +90,31 @@ def build_control_tower_summary(
         )
         or 0
     )
-    current_exposure = (
+
+    cumulative_exposure = (
         session.scalar(select(func.sum(FinancialImpact.exposure_amount)))
+        or Decimal("0.0000")
+    )
+    outstanding_exposure = (
+        session.scalar(
+            select(func.sum(FinancialImpact.exposure_amount))
+            .join(
+                ReconciliationException,
+                ReconciliationException.id == FinancialImpact.exception_id,
+            )
+            .where(ReconciliationException.status != "RESOLVED")
+        )
+        or Decimal("0.0000")
+    )
+    resolved_exposure = (
+        session.scalar(
+            select(func.sum(FinancialImpact.exposure_amount))
+            .join(
+                ReconciliationException,
+                ReconciliationException.id == FinancialImpact.exception_id,
+            )
+            .where(ReconciliationException.status == "RESOLVED")
+        )
         or Decimal("0.0000")
     )
 
@@ -103,7 +126,14 @@ def build_control_tower_summary(
         "total_quarantined_rows": int(total_quarantined),
         "quarantine_rate_pct": quarantine_rate_pct,
         "open_critical_high_exceptions": int(open_critical_high),
-        "current_exposure_usd": str(current_exposure.quantize(Decimal("0.0001"))),
+        "cumulative_identified_exposure_usd": str(
+            cumulative_exposure.quantize(Decimal("0.0001"))
+        ),
+        "outstanding_unresolved_exposure_usd": str(
+            outstanding_exposure.quantize(Decimal("0.0001"))
+        ),
+        "resolved_exposure_usd": str(resolved_exposure.quantize(Decimal("0.0001"))),
+        "current_exposure_usd": str(outstanding_exposure.quantize(Decimal("0.0001"))),
     }
 
 
@@ -116,9 +146,10 @@ def detect_data_contract_drift(session: Session) -> dict[str, Any]:
 
     findings: list[dict[str, Any]] = []
 
-    # 1. Unexpected / renamed columns captured during CSV/JSON parsing
+    # 1. Unexpected / renamed / missing columns captured during CSV/JSON parsing
     for b in batches:
-        unexpected = (b.metadata_json or {}).get("unexpected_columns") or []
+        meta = b.metadata_json or {}
+        unexpected = meta.get("unexpected_columns") or []
         if unexpected:
             findings.append(
                 {
@@ -130,6 +161,21 @@ def detect_data_contract_drift(session: Session) -> dict[str, Any]:
                     "plain_english": (
                         f"Source file '{b.file_name}' ({b.source_system}) contained "
                         f"unexpected or renamed column(s): {', '.join(unexpected)}."
+                    ),
+                }
+            )
+        missing_req = meta.get("missing_required_columns") or []
+        if missing_req:
+            findings.append(
+                {
+                    "drift_type": "MISSING_REQUIRED_COLUMNS",
+                    "source_system": b.source_system,
+                    "batch_id": str(b.id),
+                    "file_name": b.file_name,
+                    "columns": missing_req,
+                    "plain_english": (
+                        f"Source file '{b.file_name}' ({b.source_system}) is missing "
+                        f"required column(s): {', '.join(missing_req)}."
                     ),
                 }
             )

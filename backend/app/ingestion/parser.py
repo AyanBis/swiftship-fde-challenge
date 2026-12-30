@@ -21,6 +21,7 @@ class ParsedSourceFile:
     file_format: str  # "CSV" or "JSON"
     records: list[dict[str, Any]]
     unexpected_columns: list[str]
+    missing_required_columns: list[str]
 
 
 def detect_and_parse_file(
@@ -99,10 +100,12 @@ def detect_and_parse_file(
         )
 
     unexpected = _detect_unexpected_columns(records, source_system)
+    missing_req = _detect_missing_required_columns(records, source_system)
     return ParsedSourceFile(
         file_format=file_format,
         records=records,
         unexpected_columns=unexpected,
+        missing_required_columns=missing_req,
     )
 
 
@@ -245,6 +248,31 @@ KNOWN_COLUMNS: dict[str, set[str]] = {
 }
 
 
+REQUIRED_COLUMN_GROUPS: dict[str, list[tuple[str, ...]]] = {
+    "ERP_ORDERS": [
+        ("source_order_id", "order_id"),
+        ("carrier_code", "carrier"),
+        ("weight_kg",),
+        ("expected_shipping_cost", "order_value"),
+        ("promised_delivery_at", "promised_date"),
+    ],
+    "CARRIER_TRACKING": [
+        ("source_event_id", "event_id"),
+        ("carrier_code", "carrier"),
+        ("tracking_number",),
+        ("event_type",),
+        ("event_timestamp",),
+    ],
+    "CARRIER_BILLING": [
+        ("source_invoice_id", "invoice_id"),
+        ("carrier_code", "carrier"),
+        ("tracking_number",),
+        ("billed_amount", "invoice_amount"),
+        ("invoice_date", "invoice_timestamp"),
+    ],
+}
+
+
 def _detect_unexpected_columns(
     records: list[dict[str, Any]], source_system: str
 ) -> list[str]:
@@ -253,3 +281,17 @@ def _detect_unexpected_columns(
     for rec in records:
         seen_keys.update(rec.keys())
     return sorted(seen_keys - allowed)
+
+
+def _detect_missing_required_columns(
+    records: list[dict[str, Any]], source_system: str
+) -> list[str]:
+    groups = REQUIRED_COLUMN_GROUPS.get(source_system, [])
+    seen_keys: set[str] = set()
+    for rec in records:
+        seen_keys.update(rec.keys())
+    missing: list[str] = []
+    for group in groups:
+        if not any(alias in seen_keys for alias in group):
+            missing.append(group[0])
+    return sorted(missing)

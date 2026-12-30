@@ -245,10 +245,14 @@ export default function DashboardPage() {
                   <Activity className="h-4 w-4 text-cyan-300" />
                   Logistics Operations Control Tower
                 </CardTitle>
-                <div className="flex items-center gap-2 text-[11px] text-[#98a6bc]">
+                <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#98a6bc]">
                   <span>Quarantine Rate: {tower.quarantine_rate_pct}%</span>
                   <span>·</span>
                   <span>Open Critical/High: {tower.open_critical_high_exceptions}</span>
+                  <span>·</span>
+                  <span>
+                    Outstanding: ${tower.outstanding_unresolved_exposure_usd ?? tower.current_exposure_usd}
+                  </span>
                 </div>
               </CardHeader>
               <CardContent className="grid gap-3 sm:grid-cols-3">
