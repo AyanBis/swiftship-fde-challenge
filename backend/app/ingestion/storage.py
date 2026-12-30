@@ -66,6 +66,7 @@ class VercelBlobStorage:
             headers={
                 "Authorization": f"Bearer {self.token}",
                 "x-api-version": "7",
+                "x-vercel-blob-access": "private",
                 "x-content-type": "application/octet-stream",
             },
             content=content,
