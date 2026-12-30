@@ -71,8 +71,8 @@ cd backend && .venv/bin/pytest
 # Email grounding validation against PostgreSQL
 DATABASE_URL="postgresql+psycopg://swiftship:swiftship_local_dev@127.0.0.1:5432/swiftship" backend/.venv/bin/python scripts/validate_email_grounding.py
 
-# Frontend typecheck, Vitest unit tests, and production build
-cd frontend && npm run typecheck && npm run test && npm run build
+# Frontend lint, typecheck, Vitest unit tests, and production build
+cd frontend && npm run lint && npm run typecheck && npm run test && npm run build
 ```
 
 ---
@@ -85,6 +85,7 @@ cd frontend && npm run typecheck && npm run test && npm run build
 - [docs/ASSIGNMENT_TRACEABILITY.md](docs/ASSIGNMENT_TRACEABILITY.md) — Parts A–D traceability matrix
 - [docs/RECONCILIATION_METHODOLOGY.md](docs/RECONCILIATION_METHODOLOGY.md) — Matching, double-counting protection, and ranking rules
 - [docs/DATA_DICTIONARY.md](docs/DATA_DICTIONARY.md) & [docs/API_SPECIFICATION.md](docs/API_SPECIFICATION.md)
+- **Release 1 Security & Engineering Foundation:** [docs/RELEASE_1_ACCEPTANCE_REPORT.md](docs/RELEASE_1_ACCEPTANCE_REPORT.md), [docs/DEPENDENCY_SECURITY_REMEDIATION.md](docs/DEPENDENCY_SECURITY_REMEDIATION.md), [docs/FRONTEND_QUALITY_BASELINE.md](docs/FRONTEND_QUALITY_BASELINE.md), [docs/RATE_LIMITING_DESIGN.md](docs/RATE_LIMITING_DESIGN.md)
 
 ---
 

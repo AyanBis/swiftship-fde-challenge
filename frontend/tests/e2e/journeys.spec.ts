@@ -26,7 +26,7 @@ test.describe("SWIFTSHIP End-to-End Operational Journeys", () => {
     await page.goto("/ingestion");
     await expect(page.getByText("Ingestion Batch History")).toBeVisible();
     await page.getByRole("button", { name: "Records" }).first().click();
-    await expect(page.getByText("Raw Record Lineage")).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Raw Record Lineage/ })).toBeVisible();
   });
 
   test("3. Financials -> exposure breakdown by impact type & tier", async ({
@@ -52,5 +52,26 @@ test.describe("SWIFTSHIP End-to-End Operational Journeys", () => {
     await page.goto("/settings");
     await expect(page.getByText("Platform Connectivity")).toBeVisible();
     await expect(page.getByText("connected", { exact: true })).toBeVisible();
+  });
+
+  test("6. Public Viewer read-only behavior & responsive mobile viewport", async ({
+    page,
+  }) => {
+    const unauthorizedResponses: number[] = [];
+    page.on("response", (res) => {
+      if (res.status() === 401) unauthorizedResponses.push(res.status());
+    });
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto("/dashboard");
+    await expect(page.getByText("Public Viewer")).toBeVisible();
+    await expect(page.getByRole("button", { name: /Read-Only/i })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Run Reconciliation" })).toHaveCount(0);
+
+    await page.goto("/ingestion");
+    await expect(page.getByText("Public Viewer Mode:")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Upload & Ingest" })).toHaveCount(0);
+
+    expect(unauthorizedResponses).toEqual([]);
   });
 });

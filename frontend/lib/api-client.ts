@@ -51,6 +51,12 @@ function buildUrl(path: string): string {
   return `${API_BASE}${normalized}`;
 }
 
+function getOperatorHeaders(): Record<string, string> {
+  if (typeof window === "undefined") return {};
+  const key = window.sessionStorage.getItem("swiftship_operator_key");
+  return key ? { "X-API-Key": key } : {};
+}
+
 export async function apiFetch<T>(
   path: string,
   init?: RequestInit,
@@ -59,6 +65,7 @@ export async function apiFetch<T>(
     ...init,
     headers: {
       "Content-Type": "application/json",
+      ...getOperatorHeaders(),
       ...init?.headers,
     },
     cache: "no-store",
@@ -87,6 +94,19 @@ export async function apiFetch<T>(
 
   return payload as T;
 }
+
+export interface AuthStatusResponse {
+  mode: "public_viewer" | "operator";
+  authenticated: boolean;
+  mutations_configured: boolean;
+}
+
+export const authApi = {
+  getStatus: (apiKey?: string) =>
+    apiFetch<AuthStatusResponse>("/api/v1/auth/status", {
+      headers: apiKey ? { "X-API-Key": apiKey } : undefined,
+    }),
+};
 
 export const systemApi = {
   getHealth: () => apiFetch<HealthResponse>("/api/health"),
@@ -155,6 +175,7 @@ export const ingestionApi = {
     form.append("file", file);
     const response = await fetch(buildUrl("/api/v1/ingestion/upload"), {
       method: "POST",
+      headers: getOperatorHeaders(),
       body: form,
       cache: "no-store",
     });

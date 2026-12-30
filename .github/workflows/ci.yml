@@ -1,0 +1,99 @@
+name: SWIFTSHIP CI
+
+on:
+  push:
+    branches:
+      - main
+      - development
+      - "feat/**"
+  pull_request:
+    branches:
+      - main
+      - development
+
+jobs:
+  backend:
+    name: Backend (Pytest, Migrations, Pip-Audit)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: swiftship
+          POSTGRES_PASSWORD: swiftship_local_dev
+          POSTGRES_DB: swiftship_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      APP_ENV: test
+      DATABASE_URL: postgresql+psycopg://swiftship:swiftship_local_dev@127.0.0.1:5432/swiftship_test
+      DIRECT_DATABASE_URL: postgresql+psycopg://swiftship:swiftship_local_dev@127.0.0.1:5432/swiftship_test
+      TEST_DATABASE_URL: postgresql+psycopg://swiftship:swiftship_local_dev@127.0.0.1:5432/swiftship_test
+      ADMIN_API_KEY: ci-test-admin-key
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements.txt
+          pip install pip-audit
+
+      - name: Audit Python dependencies
+        run: pip-audit -r backend/requirements.txt
+
+      - name: Run Alembic migrations
+        working-directory: backend
+        run: alembic upgrade head
+
+      - name: Run backend test suite
+        working-directory: backend
+        run: pytest -q --tb=short
+
+  frontend:
+    name: Frontend (Lint, Typecheck, Vitest, Build, Audit)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: Run TypeScript typecheck
+        run: npm run typecheck
+
+      - name: Run Vitest unit tests
+        run: npm run test
+
+      - name: Build Next.js production bundle
+        run: npm run build
+
+      - name: Audit production dependencies (fail on critical)
+        run: npm audit --omit=dev --audit-level=critical

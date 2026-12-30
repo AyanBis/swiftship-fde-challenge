@@ -48,6 +48,8 @@ class Settings(BaseSettings):
     require_db_on_startup: bool = Field(default=False, alias="REQUIRE_DB_ON_STARTUP")
     blob_read_write_token: str | None = Field(default=None, alias="BLOB_READ_WRITE_TOKEN")
     admin_api_key: str | None = Field(default=None, alias="ADMIN_API_KEY")
+    trust_proxy_headers: bool = Field(default=False, alias="TRUST_PROXY_HEADERS")
+    rate_limit_enabled: bool = Field(default=True, alias="RATE_LIMIT_ENABLED")
 
     @field_validator("database_url", "direct_database_url", "blob_read_write_token", "admin_api_key", mode="before")
     @classmethod

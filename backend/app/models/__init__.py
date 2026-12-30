@@ -9,6 +9,7 @@ from app.models.reconciliation import (
     ReconciliationException,
     ReconciliationRun,
 )
+from app.models.security import RateLimitBucket
 
 __all__ = [
     "AuditLog",
@@ -19,6 +20,7 @@ __all__ = [
     "Invoice",
     "Order",
     "QuarantineRecord",
+    "RateLimitBucket",
     "RawRecord",
     "ReconciliationException",
     "ReconciliationRun",
