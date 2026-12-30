@@ -1,0 +1,247 @@
+"use client";
+
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { RefreshCw, UploadCloud } from "lucide-react";
+
+import { EmptyState } from "@/components/shared/empty-state";
+import { ErrorState } from "@/components/shared/error-state";
+import { LoadingState } from "@/components/shared/loading-state";
+import { PageHeader } from "@/components/shared/page-header";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ingestionApi } from "@/lib/api-client";
+import type {
+  IngestionBatchSummary,
+  IngestionUploadResponse,
+  RawRecordItem,
+  SourceSystemType,
+} from "@/types/api";
+
+export default function IngestionPage() {
+  const [batches, setBatches] = useState<IngestionBatchSummary[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const [sourceSystem, setSourceSystem] = useState<SourceSystemType>("ERP_ORDERS");
+  const [file, setFile] = useState<File | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploadResult, setUploadResult] = useState<IngestionUploadResponse | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+
+  const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null);
+  const [records, setRecords] = useState<RawRecordItem[]>([]);
+
+  const loadBatches = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await ingestionApi.listBatches({ limit: 50 });
+      setBatches(res.items);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load batches.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadBatches();
+  }, [loadBatches]);
+
+  async function handleUpload(e: FormEvent) {
+    e.preventDefault();
+    if (!file) {
+      setUploadError("Please select a CSV or JSON file.");
+      return;
+    }
+    setUploading(true);
+    setUploadError(null);
+    setUploadResult(null);
+    try {
+      const res = await ingestionApi.uploadFile(sourceSystem, file);
+      setUploadResult(res);
+      await loadBatches();
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : "Upload failed.");
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function inspectRecords(batchId: string) {
+    setSelectedBatchId(batchId);
+    const res = await ingestionApi.getBatchRecords(batchId, { limit: 50 });
+    setRecords(res.items);
+  }
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Source Ingestion"
+        description="Idempotent CSV/JSON upload for ERP orders, carrier tracking, and billing ledgers."
+        actions={
+          <Button variant="secondary" size="sm" onClick={() => void loadBatches()}>
+            <RefreshCw className="h-3.5 w-3.5" />
+            Refresh
+          </Button>
+        }
+      />
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Upload Source File</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={(e) => void handleUpload(e)} className="flex flex-wrap items-end gap-3">
+            <div>
+              <label className="mb-1 block text-[11px] text-[#98a6bc]">Source System</label>
+              <select
+                value={sourceSystem}
+                onChange={(e) => setSourceSystem(e.target.value as SourceSystemType)}
+                className="h-9 rounded-md border border-[#2c3b54] bg-[#090d16] px-2.5 text-xs text-[#eef2f7]"
+              >
+                <option value="ERP_ORDERS">ERP_ORDERS (CSV/JSON)</option>
+                <option value="CARRIER_TRACKING">CARRIER_TRACKING (JSON)</option>
+                <option value="CARRIER_BILLING">CARRIER_BILLING (CSV/JSON)</option>
+              </select>
+            </div>
+            <div className="flex-1 min-w-[220px]">
+              <label className="mb-1 block text-[11px] text-[#98a6bc]">Source File</label>
+              <input
+                type="file"
+                accept=".csv,.json"
+                onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                className="block w-full rounded-md border border-[#2c3b54] bg-[#090d16] px-2.5 py-1.5 text-xs text-[#eef2f7]"
+              />
+            </div>
+            <Button type="submit" variant="primary" disabled={uploading}>
+              <UploadCloud className="h-3.5 w-3.5" />
+              {uploading ? "Ingesting..." : "Upload & Ingest"}
+            </Button>
+          </form>
+
+          {uploadError ? (
+            <p className="mt-3 text-xs text-rose-400">{uploadError}</p>
+          ) : null}
+          {uploadResult ? (
+            <div className="mt-3 rounded border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-200">
+              {uploadResult.message} — Valid: {uploadResult.batch.valid_records}, Duplicates:{" "}
+              {uploadResult.batch.duplicate_records}, Quarantined:{" "}
+              {uploadResult.batch.quarantined_records}.
+            </div>
+          ) : null}
+        </CardContent>
+      </Card>
+
+      {loading ? <LoadingState label="Loading batch history..." /> : null}
+      {error ? <ErrorState message={error} onRetry={() => void loadBatches()} /> : null}
+
+      {!loading && batches.length === 0 ? (
+        <EmptyState
+          icon={UploadCloud}
+          title="No ingestion batches recorded"
+          description="Upload a CSV or JSON file above to initiate an idempotent batch."
+          phaseLabel="Live Ingestion"
+        />
+      ) : null}
+
+      {batches.length > 0 ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Ingestion Batch History ({batches.length})</CardTitle>
+          </CardHeader>
+          <CardContent className="overflow-x-auto p-0">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-[#1f2b3e] bg-[#151e2e]/60 text-[#98a6bc]">
+                <tr>
+                  <th className="px-4 py-2.5">Source / File</th>
+                  <th className="px-4 py-2.5">Format</th>
+                  <th className="px-4 py-2.5">Status</th>
+                  <th className="px-4 py-2.5 text-right">Total</th>
+                  <th className="px-4 py-2.5 text-right">Valid</th>
+                  <th className="px-4 py-2.5 text-right">Dup</th>
+                  <th className="px-4 py-2.5 text-right">Quarantined</th>
+                  <th className="px-4 py-2.5">Lineage</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#1f2b3e]">
+                {batches.map((b) => (
+                  <tr key={b.id} className="hover:bg-[#151e2e]/40">
+                    <td className="px-4 py-2.5">
+                      <div className="font-mono text-[#eef2f7]">{b.source_system}</div>
+                      <div className="text-[11px] text-[#64748b]">{b.file_name}</div>
+                    </td>
+                    <td className="px-4 py-2.5 font-mono">{b.file_format}</td>
+                    <td className="px-4 py-2.5">
+                      <Badge variant={b.status === "COMPLETED" ? "emerald" : "amber"}>
+                        {b.status}
+                      </Badge>
+                    </td>
+                    <td className="px-4 py-2.5 text-right tabular-nums">{b.total_records}</td>
+                    <td className="px-4 py-2.5 text-right tabular-nums text-emerald-300">
+                      {b.valid_records}
+                    </td>
+                    <td className="px-4 py-2.5 text-right tabular-nums text-cyan-300">
+                      {b.duplicate_records}
+                    </td>
+                    <td className="px-4 py-2.5 text-right tabular-nums text-amber-300">
+                      {b.quarantined_records}
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => void inspectRecords(b.id)}
+                      >
+                        Records
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {selectedBatchId ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Raw Record Lineage ({records.length} shown)</CardTitle>
+          </CardHeader>
+          <CardContent className="overflow-x-auto p-0">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-[#1f2b3e] bg-[#151e2e]/60 text-[#98a6bc]">
+                <tr>
+                  <th className="px-4 py-2">#</th>
+                  <th className="px-4 py-2">Source ID</th>
+                  <th className="px-4 py-2">Status</th>
+                  <th className="px-4 py-2">Payload Hash</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#1f2b3e]">
+                {records.map((r) => (
+                  <tr key={r.id}>
+                    <td className="px-4 py-2 font-mono">{r.record_index}</td>
+                    <td className="px-4 py-2 font-mono text-[#eef2f7]">
+                      {r.source_record_id ?? "—"}
+                    </td>
+                    <td className="px-4 py-2">
+                      <Badge variant={r.ingestion_status === "ACCEPTED" ? "emerald" : "amber"}>
+                        {r.ingestion_status}
+                      </Badge>
+                    </td>
+                    <td className="px-4 py-2 font-mono text-[11px] text-[#64748b]">
+                      {r.payload_hash.slice(0, 16)}...
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </CardContent>
+        </Card>
+      ) : null}
+    </div>
+  );
+}

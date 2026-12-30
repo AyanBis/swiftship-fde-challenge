@@ -1,0 +1,52 @@
+{
+  "dataset_name": "swiftship_phase1_synthetic",
+  "is_synthetic": true,
+  "random_seed": 20261230,
+  "currency": "USD",
+  "policy_count": 6,
+  "source_counts": {
+    "erp_orders": 105,
+    "carrier_tracking": 293,
+    "carrier_billing": 109,
+    "total_source_records": 507
+  },
+  "expected_outcomes": {
+    "erp_orders": {
+      "valid": 100,
+      "duplicates": 0,
+      "quarantined": 5
+    },
+    "carrier_tracking": {
+      "valid": 285,
+      "duplicates": 4,
+      "quarantined": 4
+    },
+    "carrier_billing": {
+      "valid": 99,
+      "duplicates": 2,
+      "quarantined": 8
+    },
+    "expected_reconciliation_exceptions": {
+      "INVOICE_OVERCHARGE": 8,
+      "SLA_BREACH_ENTERPRISE": 8,
+      "SLA_BREACH_STANDARD": 8,
+      "STALLED_SHIPMENT": 5,
+      "CANCELLED_ORDER_BILLED": 3,
+      "DUPLICATE_INVOICE_LOGICAL": 2,
+      "CONTRADICTORY_STATUS": 1,
+      "ORPHAN_TRACKING_EVENT": 4,
+      "ORPHAN_INVOICE": 4,
+      "LATE_TRACKING_ARRIVAL": 1,
+      "OUT_OF_ORDER_TRACKING": 1,
+      "total": 45
+    }
+  },
+  "known_financial_exposures_usd": {
+    "overcharge_exposure": "148.0000",
+    "sla_penalty_exposure": "565.0000",
+    "cancelled_order_billing_exposure": "106.1277",
+    "duplicate_invoice_exposure": "89.6803",
+    "orphan_invoice_exposure": "168.0000",
+    "total_known_exposure": "1076.8080"
+  }
+}
