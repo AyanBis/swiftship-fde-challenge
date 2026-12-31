@@ -4,7 +4,7 @@
 Verified in a clean headless Chromium session without an operator `X-API-Key`:
 - **Dashboard (`/dashboard`):** Loads in `Public Viewer` mode (`API: Online`, `DB: Connected`), displaying server-computed metrics (`48` exceptions, `$1,196.8080` exposure) with zero console errors and HTTP `200` on `/api/health`, `/api/health/db`, `/api/v1/reconciliation/summary`, `/api/v1/diagnostics/control-tower`, and `/api/v1/reconciliation/exceptions`.
 - **Exceptions & Investigations (`/exceptions`, `/investigations`):** Loads `48 of 48` persisted exceptions, opens the side-by-side ERP / tracking / invoice evidence panel on click, and renders `/investigations` cleanly.
-- **Important Deployment Note:** Production Vercel (`https://swiftship-fde-challenge.vercel.app`) currently serves `main` (pre-Release 1/2 merge). Before merging Release 2 to `main`, apply Alembic migrations `a1b2c3d4e5f6`, `b2c3d4e5f6a7`, and `c3d4e5f6a7b8` to production Supabase (following a Supabase backup).
+- **Production Status:** Live on `https://swiftship-fde-challenge.vercel.app` (`dpl_2oqHRG1EQf1cxkqWdJhf2JeCmkrX`, `main` @ `50d941732f934aa6665bdf161d2d7bf114396801`) with Supabase at Alembic head `c3d4e5f6a7b8`.
 
 ## 2. Hardening Verification Summary
 
@@ -39,9 +39,8 @@ Verified in a clean headless Chromium session without an operator `X-API-Key`:
 - **Financial Methodology:** `docs/RECONCILIATION_METHODOLOGY.md`
 - **Customer Emails & Top 3 Diagnoses:** `docs/CUSTOMER_EMAILS.md`, `docs/TOP_THREE_DIAGNOSES.md`
 
-## 7. Production Rollout & Rollback Procedure (Pending Explicit Approval)
-1. **Backup:** Create a manual Supabase snapshot / `pg_dump` before running migrations.
-2. **Migrate:** Run `alembic upgrade head` using `DIRECT_DATABASE_URL` (port `5432` / Session Pooler) to apply `a1b2c3d4e5f6 -> b2c3d4e5f6a7 -> c3d4e5f6a7b8` in order.
-3. **Verify Config:** Confirm production `ADMIN_API_KEY`, restricted `CORS_ORIGINS`, `APP_ENV=production`, `DATABASE_URL` (transaction pooler), and `BLOB_READ_WRITE_TOKEN`.
-4. **Deploy & Accept:** Merge Release 2 PR into `main`, verify Vercel serves the merged commit, and verify `/api/health`, `/api/health/db`, rate limiting, and `$1,196.8080` / `48`-exception baseline.
-5. **Rollback:** If rollback to pre-Release 1/2 schema is required, run `alembic downgrade 32f984b4cea4` (drops `ix_exceptions_*` indexes and `rate_limit_buckets` cleanly without touching core logistics or financial tables).
+## 7. Production Rollout & Rollback Procedure (Executed)
+1. **Backup:** Captured `swiftship_prod_backup_rwiytqsmyuxiaopuzklu_20261231T121037Z.json` (`821,117` bytes) before migrating.
+2. **Migrate:** Ran `alembic upgrade head` via `DIRECT_DATABASE_URL` (`a1b2c3d4e5f6 -> b2c3d4e5f6a7 -> c3d4e5f6a7b8 (head)`).
+3. **Deploy & Accept:** Merged PR #2 into `main` (`50d941732f934aa6665bdf161d2d7bf114396801`), deployed to Vercel (`dpl_2oqHRG1EQf1cxkqWdJhf2JeCmkrX`), and verified `/api/health`, `/api/health/db`, `$1,196.8080` / `48`-exception baseline, and clean browser Public Viewer journey.
+4. **Rollback:** If rollback to pre-Release 1/2 schema is required, run `alembic downgrade 32f984b4cea4` (drops `ix_exceptions_*` indexes and `rate_limit_buckets` cleanly without touching core logistics or financial tables).
