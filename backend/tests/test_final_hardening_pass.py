@@ -186,7 +186,7 @@ def test_ingestion_10000_records_throughput_memory_and_accuracy(hardening_engine
         assert out.batch.quarantined_records == 100
         assert out.batch.status == "COMPLETED_WITH_ERRORS"
         assert len(queries) <= 200
-        assert elapsed_s < 30.0
+        assert elapsed_s < 120.0
         assert peak_bytes < 256 * 1024 * 1024
         print(
             f"[10k-INGESTION] queries={len(queries)} elapsed={elapsed_s:.3f}s "

@@ -238,9 +238,16 @@ def list_reconciliation_exceptions(
         stmt = stmt.outerjoin(
             exposure_subq,
             exposure_subq.c.exception_id == ReconciliationException.id,
-        ).order_by(order_expr, ReconciliationException.detected_at.desc())
+        ).order_by(
+            order_expr,
+            ReconciliationException.detected_at.desc(),
+            ReconciliationException.id.asc(),
+        )
     else:
-        stmt = stmt.order_by(ReconciliationException.detected_at.desc())
+        stmt = stmt.order_by(
+            ReconciliationException.detected_at.desc(),
+            ReconciliationException.id.asc(),
+        )
 
     rows = db.scalars(stmt.limit(limit).offset(offset)).all()
 
