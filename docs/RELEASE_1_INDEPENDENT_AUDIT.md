@@ -47,7 +47,7 @@ Additionally, red-team testing identified `P2` hardening gaps in the rate limite
 | `P2-07` | `P2 — Medium` | CI/CD | `.github/workflows/ci.yml` lacks `permissions:`, `concurrency:`, `timeout-minutes:`, SHA-pinned actions, and `validate_email_grounding.py` |
 | `P3-01` | `P3 — Low` | Rate Limiting | `request.client=None` collapses all missing-client requests into one `"unknown"` bucket; extra `NullPool` DB connection per mutation |
 
-Detailed evidence and reproduction steps are recorded in [RELEASE_1_SECURITY_FINDINGS.md](file:///Users/ayanbiswas/Desktop/ANTBOX_FDE_CHALLENGE/docs/RELEASE_1_SECURITY_FINDINGS.md), test logs in [RELEASE_1_TEST_EVIDENCE.md](file:///Users/ayanbiswas/Desktop/ANTBOX_FDE_CHALLENGE/docs/RELEASE_1_TEST_EVIDENCE.md), and fixes in [RELEASE_1_REMEDIATION_PLAN.md](file:///Users/ayanbiswas/Desktop/ANTBOX_FDE_CHALLENGE/docs/RELEASE_1_REMEDIATION_PLAN.md).
+Detailed evidence and reproduction steps are recorded in [RELEASE_1_SECURITY_FINDINGS.md](./RELEASE_1_SECURITY_FINDINGS.md), test logs in [RELEASE_1_TEST_EVIDENCE.md](./RELEASE_1_TEST_EVIDENCE.md), and fixes in [RELEASE_1_REMEDIATION_PLAN.md](./RELEASE_1_REMEDIATION_PLAN.md).
 
 ---
 
