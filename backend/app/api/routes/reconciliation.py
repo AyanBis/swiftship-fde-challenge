@@ -1,9 +1,11 @@
 """FastAPI routes for Phase 3 reconciliation execution, intelligence, and exception lifecycle."""
 
 import uuid
+from decimal import Decimal
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, status
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.exceptions import AppError
@@ -11,7 +13,12 @@ from app.core.security import require_mutation_access
 from app.database.session import get_db
 from app.models.logistics import Invoice, Order, TrackingEvent
 from app.models.policy import CarrierPolicy
-from app.models.reconciliation import AuditLog, ReconciliationException, ReconciliationRun
+from app.models.reconciliation import (
+    AuditLog,
+    FinancialImpact,
+    ReconciliationException,
+    ReconciliationRun,
+)
 from app.reconciliation.engine import run_reconciliation
 from app.reconciliation.intelligence import build_financial_summary
 from app.reconciliation.lifecycle import transition_exception_status
@@ -51,7 +58,11 @@ def _serialize_run(run: ReconciliationRun) -> ReconciliationRunItem:
     )
 
 
-def _serialize_exception(exc: ReconciliationException) -> ExceptionListItem:
+def _serialize_exception(
+    exc: ReconciliationException,
+    *,
+    include_evidence: bool = True,
+) -> ExceptionListItem:
     return ExceptionListItem(
         id=exc.id,
         exception_key=exc.exception_key,
@@ -65,7 +76,7 @@ def _serialize_exception(exc: ReconciliationException) -> ExceptionListItem:
         invoice_id=exc.invoice_id,
         tracking_event_id=exc.tracking_event_id,
         summary=exc.summary,
-        evidence_json=exc.evidence_json,
+        evidence_json=exc.evidence_json if include_evidence else {},
         detected_at=exc.detected_at,
         resolved_at=exc.resolved_at,
         financial_impacts=[
@@ -175,6 +186,9 @@ def list_reconciliation_exceptions(
     customer_tier: str | None = Query(default=None),
     severity: str | None = Query(default=None),
     exc_status: str | None = Query(default=None, alias="status"),
+    q: str | None = Query(default=None, description="Case-insensitive search across key, code, and summary"),
+    sort_by: Literal["detected_at", "exposure_desc", "exposure_asc"] = Query(default="detected_at"),
+    include_evidence: bool = Query(default=False, description="Include full evidence_json in list response"),
     limit: int = Query(default=50, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
@@ -196,18 +210,45 @@ def list_reconciliation_exceptions(
             stmt = stmt.where(col == val)
             count_stmt = count_stmt.where(col == val)
 
+    if q and q.strip():
+        pattern = f"%{q.strip()}%"
+        search_cond = or_(
+            ReconciliationException.exception_key.ilike(pattern),
+            ReconciliationException.exception_code.ilike(pattern),
+            ReconciliationException.summary.ilike(pattern),
+        )
+        stmt = stmt.where(search_cond)
+        count_stmt = count_stmt.where(search_cond)
+
     total = db.scalar(count_stmt) or 0
-    rows = db.scalars(
-        stmt.order_by(ReconciliationException.detected_at.desc())
-        .limit(limit)
-        .offset(offset)
-    ).all()
+
+    if sort_by in ("exposure_desc", "exposure_asc"):
+        exposure_subq = (
+            select(
+                FinancialImpact.exception_id,
+                func.coalesce(func.sum(FinancialImpact.exposure_amount), Decimal("0.0000")).label(
+                    "total_exposure"
+                ),
+            )
+            .group_by(FinancialImpact.exception_id)
+            .subquery()
+        )
+        exp_col = func.coalesce(exposure_subq.c.total_exposure, Decimal("0.0000"))
+        order_expr = exp_col.desc() if sort_by == "exposure_desc" else exp_col.asc()
+        stmt = stmt.outerjoin(
+            exposure_subq,
+            exposure_subq.c.exception_id == ReconciliationException.id,
+        ).order_by(order_expr, ReconciliationException.detected_at.desc())
+    else:
+        stmt = stmt.order_by(ReconciliationException.detected_at.desc())
+
+    rows = db.scalars(stmt.limit(limit).offset(offset)).all()
 
     return PaginatedExceptionsResponse(
         total=total,
         limit=limit,
         offset=offset,
-        items=[_serialize_exception(r) for r in rows],
+        items=[_serialize_exception(r, include_evidence=include_evidence) for r in rows],
     )
 
 

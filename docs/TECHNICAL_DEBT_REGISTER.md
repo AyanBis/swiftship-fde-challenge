@@ -12,11 +12,11 @@ This register consolidates code, dependency, architecture, operational, and test
 | `TD-003` (`AUD-003`) | `High` | Tooling / CI | **RESOLVED (Release 1):** Configured non-interactive ESLint 9 (`eslint.config.mjs`) and `.github/workflows/ci.yml` | `Done` |
 | `TD-004` (`SEC-002`) | `Medium` | Security / Rate Limit | **RESOLVED (Release 1):** PostgreSQL-backed `rate_limit_buckets` + trusted-proxy IP resolution + memory fallback | `Done` |
 | `TD-005` (`PERF-002`) | `Medium` | Intelligence / Diagnostics | **RESOLVED (Release 2 M1):** `build_financial_summary` & `build_control_tower_summary` use PostgreSQL SQL `SUM`/`COUNT`/`GROUP BY` (`272.1ms` -> `24.8ms` at `10k`) | `Done` |
-| `TD-006` (`PERF-003`) | `Medium` | API Payloads | `/exceptions` serializes full `evidence_json` per row (`53.2 KB` for 50 items) | `1 day` |
+| `TD-006` (`PERF-003`) | `Medium` | API Payloads | **RESOLVED (Release 2 M3):** `/exceptions` defaults to `include_evidence=false`, with server-side `q` search, `sort_by`, and `limit=50` pagination | `Done` |
 | `TD-007` (`AUD-001`) | `Medium` | Frontend UX | **RESOLVED (Release 1):** `OperatorProvider` + `Topbar` / `/dashboard` / `/ingestion` / `ExceptionDetailPanel` read-only separation | `Done` |
 | `TD-008` (`AUD-005`) | `Medium` | Domain Data Model | `carrier_policies` and `fx_rates` lack effective date-range matching per transaction date | `2-3 days` |
 | `TD-009` (`AUD-004`) | `Medium` | Multi-Tenancy | Schema lacks `tenant_id` / `organization_id` isolation | `5-8 days` |
-| `TD-010` | `Low` | Ingestion Pipeline | `ingest_source_bytes` processes rows synchronously inside HTTP request (timeout risk near 10k rows) | `2-3 days` |
+| `TD-010` | `Low` | Ingestion Pipeline | **RESOLVED (Release 2 M2):** 500-row chunked bulk ingestion with key/FX prefetching and `SAVEPOINT` fallback (`1,000` rows in `33` queries) | `Done` |
 | `TD-011` (`AUD-002`) | `Low` | Repo Hygiene | **RESOLVED (Release 1):** Removed empty root placeholders (`src/`, `dashboard/`, `database/`, `tests/`, 0-byte `requirements.txt`) & untracked `tsconfig.tsbuildinfo` | `Done` |
 | `TD-012` | `Low` | Testing | Added `operator-mode.test.tsx` (4 Vitest tests total); expand component coverage further in Release 2+ | `1.5 days` |
 

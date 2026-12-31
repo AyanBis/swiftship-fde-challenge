@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { AlertOctagon, ArrowUpDown, ExternalLink, Search } from "lucide-react";
 
@@ -32,6 +32,8 @@ export default function ExceptionsPage() {
   const [statusFilter, setStatusFilter] = useState("");
   const [search, setSearch] = useState("");
   const [sortDesc, setSortDesc] = useState(true);
+  const [offset, setOffset] = useState(0);
+  const pageSize = 50;
 
   const [selectedDetail, setSelectedDetail] = useState<ExceptionDetailResponse | null>(
     null,
@@ -47,7 +49,10 @@ export default function ExceptionsPage() {
         customer_tier: tier || undefined,
         exception_category: (category || undefined) as ExceptionCategory | undefined,
         status: (statusFilter || undefined) as ExceptionStatus | undefined,
-        limit: 200,
+        q: search.trim() || undefined,
+        sort_by: sortDesc ? "exposure_desc" : "exposure_asc",
+        limit: pageSize,
+        offset,
       });
       setItems(res.items);
       setTotal(res.total);
@@ -56,7 +61,7 @@ export default function ExceptionsPage() {
     } finally {
       setLoading(false);
     }
-  }, [carrier, tier, category, statusFilter]);
+  }, [carrier, tier, category, statusFilter, search, sortDesc, offset]);
 
   useEffect(() => {
     void load();
@@ -72,29 +77,11 @@ export default function ExceptionsPage() {
     }
   }
 
-  const filteredAndSorted = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    const list = q
-      ? items.filter(
-          (item) =>
-            item.exception_key.toLowerCase().includes(q) ||
-            item.summary.toLowerCase().includes(q) ||
-            item.exception_code.toLowerCase().includes(q),
-        )
-      : items;
-
-    return [...list].sort((a, b) => {
-      const aAmt = Number(a.financial_impacts[0]?.exposure_amount ?? 0);
-      const bAmt = Number(b.financial_impacts[0]?.exposure_amount ?? 0);
-      return sortDesc ? bAmt - aAmt : aAmt - bAmt;
-    });
-  }, [items, search, sortDesc]);
-
   return (
     <div className="space-y-6">
       <PageHeader
         title="Reconciliation Exceptions"
-        description={`Showing ${filteredAndSorted.length} of ${total} persisted exceptions. Click any row to inspect ERP, tracking, and invoice evidence side by side.`}
+        description={`Showing ${items.length} of ${total} persisted exceptions. Click any row to inspect ERP, tracking, and invoice evidence side by side.`}
       />
 
       <Card>
@@ -156,7 +143,7 @@ export default function ExceptionsPage() {
       {loading ? <LoadingState label="Loading exceptions..." /> : null}
       {error ? <ErrorState message={error} onRetry={() => void load()} /> : null}
 
-      {!loading && !error && filteredAndSorted.length === 0 ? (
+      {!loading && !error && items.length === 0 ? (
         <EmptyState
           icon={AlertOctagon}
           title="No matching exceptions"
@@ -165,7 +152,7 @@ export default function ExceptionsPage() {
         />
       ) : null}
 
-      {!loading && filteredAndSorted.length > 0 ? (
+      {!loading && items.length > 0 ? (
         <Card>
           <CardContent className="overflow-x-auto p-0">
             <table className="w-full text-left text-xs">
@@ -190,7 +177,7 @@ export default function ExceptionsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#1f2b3e]">
-                {filteredAndSorted.map((exc) => {
+                {items.map((exc) => {
                   const impact = exc.financial_impacts[0]?.exposure_amount ?? "0.0000";
                   const isSelected = selectedDetail?.id === exc.id;
                   return (
@@ -235,6 +222,31 @@ export default function ExceptionsPage() {
                 })}
               </tbody>
             </table>
+            {total > pageSize ? (
+              <div className="flex items-center justify-between border-t border-[#1f2b3e] px-4 py-2.5 text-xs text-[#98a6bc]">
+                <span>
+                  Showing {offset + 1}–{Math.min(offset + items.length, total)} of {total}
+                </span>
+                <div className="flex gap-2">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={offset === 0}
+                    onClick={() => setOffset((o) => Math.max(0, o - pageSize))}
+                  >
+                    Previous
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={offset + pageSize >= total}
+                    onClick={() => setOffset((o) => o + pageSize)}
+                  >
+                    Next
+                  </Button>
+                </div>
+              </div>
+            ) : null}
           </CardContent>
         </Card>
       ) : null}
