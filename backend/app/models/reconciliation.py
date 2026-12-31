@@ -72,6 +72,9 @@ class ReconciliationException(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         Index("ix_exceptions_status", "status"),
         Index("ix_exceptions_order_id", "order_id"),
         Index("ix_exceptions_invoice_id", "invoice_id"),
+        Index("ix_exceptions_detected_at", "detected_at"),
+        Index("ix_exceptions_carrier_detected", "carrier_code", "detected_at"),
+        Index("ix_exceptions_status_detected", "status", "detected_at"),
     )
 
     exception_key: Mapped[str] = mapped_column(String(160), nullable=False, unique=True)

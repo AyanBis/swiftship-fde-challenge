@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from app.models.ingestion import IngestionBatch, QuarantineRecord, RawRecord
@@ -91,32 +91,43 @@ def build_control_tower_summary(
         or 0
     )
 
-    cumulative_exposure = (
-        session.scalar(select(func.sum(FinancialImpact.exposure_amount)))
-        or Decimal("0.0000")
-    )
-    outstanding_exposure = (
-        session.scalar(
-            select(func.sum(FinancialImpact.exposure_amount))
-            .join(
-                ReconciliationException,
-                ReconciliationException.id == FinancialImpact.exception_id,
-            )
-            .where(ReconciliationException.status != "RESOLVED")
+    exp_row = session.execute(
+        select(
+            func.coalesce(func.sum(FinancialImpact.exposure_amount), Decimal("0.0000")),
+            func.coalesce(
+                func.sum(
+                    case(
+                        (
+                            ReconciliationException.status != "RESOLVED",
+                            FinancialImpact.exposure_amount,
+                        ),
+                        else_=Decimal("0.0000"),
+                    )
+                ),
+                Decimal("0.0000"),
+            ),
+            func.coalesce(
+                func.sum(
+                    case(
+                        (
+                            ReconciliationException.status == "RESOLVED",
+                            FinancialImpact.exposure_amount,
+                        ),
+                        else_=Decimal("0.0000"),
+                    )
+                ),
+                Decimal("0.0000"),
+            ),
         )
-        or Decimal("0.0000")
-    )
-    resolved_exposure = (
-        session.scalar(
-            select(func.sum(FinancialImpact.exposure_amount))
-            .join(
-                ReconciliationException,
-                ReconciliationException.id == FinancialImpact.exception_id,
-            )
-            .where(ReconciliationException.status == "RESOLVED")
+        .select_from(FinancialImpact)
+        .join(
+            ReconciliationException,
+            ReconciliationException.id == FinancialImpact.exception_id,
         )
-        or Decimal("0.0000")
-    )
+    ).one()
+    cumulative_exposure = Decimal(exp_row[0])
+    outstanding_exposure = Decimal(exp_row[1])
+    resolved_exposure = Decimal(exp_row[2])
 
     return {
         "reference_time": ref_time.isoformat(),

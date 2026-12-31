@@ -136,23 +136,40 @@ def parse_money_amount(
     return dec.quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP), final_ccy
 
 
+def load_fx_rate_cache(session: Session) -> dict[str, FxRate]:
+    """Load the latest USD FX rate per base currency in a single query."""
+    rows = session.scalars(
+        select(FxRate)
+        .where(FxRate.quote_currency == "USD")
+        .order_by(FxRate.base_currency.asc(), FxRate.effective_date.desc())
+    ).all()
+    cache: dict[str, FxRate] = {}
+    for row in rows:
+        cache.setdefault(row.base_currency, row)
+    return cache
+
+
 def normalize_to_usd(
     session: Session,
     *,
     raw_value: Any,
     raw_currency: Any = None,
     non_negative: bool = True,
+    fx_cache: dict[str, FxRate] | None = None,
 ) -> NormalizedMoney:
     """Parse and convert a monetary amount to USD using persisted or illustrative FX rates."""
     amount, currency = parse_money_amount(
         raw_value, raw_currency, non_negative=non_negative
     )
 
-    fx_row = session.scalar(
-        select(FxRate)
-        .where(FxRate.base_currency == currency, FxRate.quote_currency == "USD")
-        .order_by(FxRate.effective_date.desc())
-    )
+    if fx_cache is not None:
+        fx_row = fx_cache.get(currency)
+    else:
+        fx_row = session.scalar(
+            select(FxRate)
+            .where(FxRate.base_currency == currency, FxRate.quote_currency == "USD")
+            .order_by(FxRate.effective_date.desc())
+        )
     if fx_row is not None:
         rate = fx_row.rate_to_usd
         eff_date = fx_row.effective_date

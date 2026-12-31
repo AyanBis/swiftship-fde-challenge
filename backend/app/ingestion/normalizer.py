@@ -152,7 +152,12 @@ class NormalizedBillingRecord(BaseModel):
     billing_status: str = "PENDING"
 
 
-def normalize_erp_order(session: Session, payload: dict[str, Any]) -> NormalizedOrderRecord:
+def normalize_erp_order(
+    session: Session,
+    payload: dict[str, Any],
+    *,
+    fx_cache: dict[str, Any] | None = None,
+) -> NormalizedOrderRecord:
     errors: list[dict[str, str]] = []
 
     source_order_id = _pick(payload, "source_order_id", "order_id")
@@ -192,6 +197,7 @@ def normalize_erp_order(session: Session, payload: dict[str, Any]) -> Normalized
             raw_value=cost_raw,
             raw_currency=payload.get("currency"),
             non_negative=True,
+            fx_cache=fx_cache,
         )
     except CurrencyNormalizationError as exc:
         _add_err(errors, "expected_shipping_cost", exc.code, exc.message, "CURRENCY_NORMALIZATION")
@@ -297,7 +303,12 @@ def normalize_tracking_event(payload: dict[str, Any]) -> NormalizedTrackingRecor
     )
 
 
-def normalize_billing_record(session: Session, payload: dict[str, Any]) -> NormalizedBillingRecord:
+def normalize_billing_record(
+    session: Session,
+    payload: dict[str, Any],
+    *,
+    fx_cache: dict[str, Any] | None = None,
+) -> NormalizedBillingRecord:
     errors: list[dict[str, str]] = []
 
     source_invoice_id = _pick(payload, "source_invoice_id", "invoice_id")
@@ -321,6 +332,7 @@ def normalize_billing_record(session: Session, payload: dict[str, Any]) -> Norma
             raw_value=_pick(payload, "billed_amount", "invoice_amount"),
             raw_currency=payload.get("currency"),
             non_negative=True,
+            fx_cache=fx_cache,
         )
     except CurrencyNormalizationError as exc:
         _add_err(errors, "billed_amount", exc.code, exc.message, "CURRENCY_NORMALIZATION")
@@ -332,15 +344,15 @@ def normalize_billing_record(session: Session, payload: dict[str, Any]) -> Norma
         try:
             base_raw = _pick(payload, "base_charge")
             if base_raw is not None:
-                base_usd = normalize_to_usd(session, raw_value=base_raw, raw_currency=ccy).usd_amount
+                base_usd = normalize_to_usd(session, raw_value=base_raw, raw_currency=ccy, fx_cache=fx_cache).usd_amount
             else:
                 base_usd = billed_money.usd_amount
             fuel_raw = _pick(payload, "fuel_surcharge")
             if fuel_raw is not None:
-                fuel_usd = normalize_to_usd(session, raw_value=fuel_raw, raw_currency=ccy).usd_amount
+                fuel_usd = normalize_to_usd(session, raw_value=fuel_raw, raw_currency=ccy, fx_cache=fx_cache).usd_amount
             acc_raw = _pick(payload, "accessorial_charge")
             if acc_raw is not None:
-                accessorial_usd = normalize_to_usd(session, raw_value=acc_raw, raw_currency=ccy).usd_amount
+                accessorial_usd = normalize_to_usd(session, raw_value=acc_raw, raw_currency=ccy, fx_cache=fx_cache).usd_amount
         except CurrencyNormalizationError as exc:
             _add_err(errors, "charge_breakdown", exc.code, exc.message, "CURRENCY_NORMALIZATION")
 

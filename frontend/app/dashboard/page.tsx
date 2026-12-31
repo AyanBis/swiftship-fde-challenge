@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { Activity, Info, Lock, Play, RefreshCw } from "lucide-react";
 
 import { ExceptionDetailPanel } from "@/components/dashboard/exception-detail-panel";
-import { ExposureCharts } from "@/components/dashboard/exposure-charts";
 import { ErrorState } from "@/components/shared/error-state";
 import { LoadingState } from "@/components/shared/loading-state";
 import { PageHeader } from "@/components/shared/page-header";
@@ -13,6 +13,22 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { diagnosticsApi, reconciliationApi } from "@/lib/api-client";
 import { useOperatorMode } from "@/lib/operator-mode";
+
+const ExposureCharts = dynamic(
+  () =>
+    import("@/components/dashboard/exposure-charts").then(
+      (mod) => mod.ExposureCharts,
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="h-[260px] animate-pulse rounded-lg border border-[#1f2b3e] bg-[#0f1623]" />
+        <div className="h-[260px] animate-pulse rounded-lg border border-[#1f2b3e] bg-[#0f1623]" />
+      </div>
+    ),
+  },
+);
 import type {
   ControlTowerResponse,
   ExceptionCategory,
@@ -169,7 +185,7 @@ export default function DashboardPage() {
             <Card>
               <CardContent className="p-4">
                 <p className="text-[11px] uppercase tracking-wider text-[#98a6bc]">
-                  Total Dollars at Risk
+                  Cumulative Identified Exposure
                 </p>
                 <p className="mt-1.5 text-xl font-semibold tabular-nums text-cyan-300">
                   ${Number(summary.total_exposure_usd).toLocaleString("en-US", {
@@ -179,6 +195,9 @@ export default function DashboardPage() {
                 </p>
                 <p className="mt-1 text-[11px] text-[#64748b]">
                   {summary.total_exceptions} exceptions ({summary.currency})
+                  {tower
+                    ? ` · Unresolved: $${tower.outstanding_unresolved_exposure_usd ?? tower.current_exposure_usd} · Resolved: $${tower.resolved_exposure_usd ?? "0.0000"}`
+                    : ""}
                 </p>
               </CardContent>
             </Card>
@@ -265,7 +284,15 @@ export default function DashboardPage() {
                   <span>Open Critical/High: {tower.open_critical_high_exceptions}</span>
                   <span>·</span>
                   <span>
-                    Outstanding: ${tower.outstanding_unresolved_exposure_usd ?? tower.current_exposure_usd}
+                    Identified: ${tower.cumulative_identified_exposure_usd ?? summary.total_exposure_usd}
+                  </span>
+                  <span>·</span>
+                  <span>
+                    Outstanding Unresolved: ${tower.outstanding_unresolved_exposure_usd ?? tower.current_exposure_usd}
+                  </span>
+                  <span>·</span>
+                  <span>
+                    Resolved: ${tower.resolved_exposure_usd ?? "0.0000"}
                   </span>
                 </div>
               </CardHeader>

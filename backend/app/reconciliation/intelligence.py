@@ -1,60 +1,126 @@
-"""Financial exposure aggregation and deterministic top-3 corrective action ranking."""
+"""SQL-side financial exposure aggregation and deterministic top-3 corrective action ranking."""
 
 from collections import defaultdict
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from app.models.ingestion import QuarantineRecord
 from app.models.logistics import Invoice, Order, TrackingEvent
 from app.models.reconciliation import FinancialImpact, ReconciliationException
 
+ACTION_DEFS: dict[str, tuple[str, str]] = {
+    "SLA_BREACH_ENTERPRISE": (
+        "Enterprise SLA improvement & carrier escalation",
+        "FUTURE_SAVINGS",
+    ),
+    "SLA_BREACH_STANDARD": (
+        "Standard-tier SLA routing & transit optimization",
+        "FUTURE_SAVINGS",
+    ),
+    "RATE_OVERCHARGE": (
+        "Carrier billing rate & accessorial dispute recovery",
+        "POTENTIAL_RECOVERY",
+    ),
+    "CANCELLED_ORDER_BILLED": (
+        "Cancelled-shipment billing prevention & credit memo recovery",
+        "POTENTIAL_RECOVERY",
+    ),
+    "DUPLICATE_INVOICE_LOGICAL": (
+        "Duplicate invoice prevention & AP credit recovery",
+        "POTENTIAL_RECOVERY",
+    ),
+    "ORPHAN_INVOICE": (
+        "Orphan invoice investigation & unmatched charge recovery",
+        "POTENTIAL_RECOVERY",
+    ),
+}
+
 
 def build_financial_summary(session: Session) -> dict[str, Any]:
-    """Compute exact Decimal financial exposure breakdowns from persisted impacts & exceptions."""
-    exceptions = session.scalars(select(ReconciliationException)).all()
-    impacts = session.scalars(select(FinancialImpact)).all()
-    total_orders = session.scalar(select(func.count(Order.id))) or 0
-    quarantined_open = (
-        session.scalar(
-            select(func.count(QuarantineRecord.id)).where(
-                QuarantineRecord.resolution_status == "OPEN"
-            )
-        )
-        or 0
+    """Compute exact Decimal financial exposure breakdowns via PostgreSQL SQL aggregations."""
+    non_fin_expr = case(
+        (
+            (ReconciliationException.exception_category == "STALLED_SHIPMENT")
+            | (
+                ReconciliationException.exception_code.in_(
+                    ("ORPHAN_TRACKING_EVENT", "CONTRADICTORY_STATUS")
+                )
+            ),
+            1,
+        ),
+        else_=0,
     )
 
-    exc_by_id = {e.id: e for e in exceptions}
+    exc_rows = session.execute(
+        select(
+            ReconciliationException.exception_category,
+            ReconciliationException.carrier_code,
+            ReconciliationException.customer_tier,
+            func.count(ReconciliationException.id),
+            func.coalesce(func.sum(non_fin_expr), 0),
+        ).group_by(
+            ReconciliationException.exception_category,
+            ReconciliationException.carrier_code,
+            ReconciliationException.customer_tier,
+        )
+    ).all()
+
+    total_exceptions = 0
+    non_financial_ops_count = 0
+    by_category_cnt: dict[str, int] = defaultdict(int)
+    by_carrier_cnt: dict[str, int] = defaultdict(int)
+    by_tier_cnt: dict[str, int] = defaultdict(int)
+
+    for cat, carrier_raw, tier_raw, cnt, non_fin in exc_rows:
+        carrier = carrier_raw or "UNKNOWN"
+        tier = tier_raw or "UNASSIGNED"
+        c_int = int(cnt)
+        total_exceptions += c_int
+        non_financial_ops_count += int(non_fin)
+        by_category_cnt[cat] += c_int
+        by_carrier_cnt[carrier] += c_int
+        by_tier_cnt[tier] += c_int
+
+    imp_rows = session.execute(
+        select(
+            ReconciliationException.exception_category,
+            ReconciliationException.carrier_code,
+            ReconciliationException.customer_tier,
+            FinancialImpact.impact_type,
+            func.coalesce(func.sum(FinancialImpact.exposure_amount), Decimal("0.0000")),
+        )
+        .select_from(FinancialImpact)
+        .outerjoin(
+            ReconciliationException,
+            ReconciliationException.id == FinancialImpact.exception_id,
+        )
+        .group_by(
+            ReconciliationException.exception_category,
+            ReconciliationException.carrier_code,
+            ReconciliationException.customer_tier,
+            FinancialImpact.impact_type,
+        )
+    ).all()
 
     total_exposure = Decimal("0.0000")
     by_category_amt: dict[str, Decimal] = defaultdict(lambda: Decimal("0.0000"))
-    by_category_cnt: dict[str, int] = defaultdict(int)
     by_carrier_amt: dict[str, Decimal] = defaultdict(lambda: Decimal("0.0000"))
-    by_carrier_cnt: dict[str, int] = defaultdict(int)
     by_tier_amt: dict[str, Decimal] = defaultdict(lambda: Decimal("0.0000"))
-    by_tier_cnt: dict[str, int] = defaultdict(int)
     by_impact_type: dict[str, Decimal] = defaultdict(lambda: Decimal("0.0000"))
 
-    for exc in exceptions:
-        by_category_cnt[exc.exception_category] += 1
-        carrier_key = exc.carrier_code or "UNKNOWN"
-        by_carrier_cnt[carrier_key] += 1
-        tier_key = exc.customer_tier or "UNASSIGNED"
-        by_tier_cnt[tier_key] += 1
-
-    for imp in impacts:
-        amt = imp.exposure_amount
+    for cat, carrier_raw, tier_raw, imp_type, amt_raw in imp_rows:
+        carrier = carrier_raw or "UNKNOWN"
+        tier = tier_raw or "UNASSIGNED"
+        amt = Decimal(amt_raw)
         total_exposure += amt
-        by_impact_type[imp.impact_type] += amt
-        exc = exc_by_id.get(imp.exception_id)
-        if exc is not None:
-            by_category_amt[exc.exception_category] += amt
-            carrier_key = exc.carrier_code or "UNKNOWN"
-            by_carrier_amt[carrier_key] += amt
-            tier_key = exc.customer_tier or "UNASSIGNED"
-            by_tier_amt[tier_key] += amt
+        by_impact_type[imp_type] += amt
+        if cat is not None:
+            by_category_amt[cat] += amt
+            by_carrier_amt[carrier] += amt
+            by_tier_amt[tier] += amt
 
     by_category = [
         {
@@ -83,7 +149,55 @@ def build_financial_summary(session: Session) -> dict[str, Any]:
         for tier in sorted(by_tier_cnt.keys())
     ]
 
-    top_three = rank_top_three_fixes(exceptions, impacts, exc_by_id)
+    top_three = rank_top_three_fixes_sql(session)
+
+    # Combined Order count + Order 4-column observation window in 1 query
+    ord_agg = session.execute(
+        select(
+            func.count(Order.id),
+            func.min(Order.shipped_at),
+            func.max(Order.shipped_at),
+            func.min(Order.delivered_at),
+            func.max(Order.delivered_at),
+            func.min(Order.promised_delivery_at),
+            func.max(Order.promised_delivery_at),
+            func.min(Order.source_updated_at),
+            func.max(Order.source_updated_at),
+        )
+    ).one()
+    total_orders = int(ord_agg[0] or 0)
+
+    trk_lo, trk_hi = session.execute(
+        select(
+            func.min(TrackingEvent.event_timestamp),
+            func.max(TrackingEvent.event_timestamp),
+        )
+    ).one()
+    inv_lo, inv_hi = session.execute(
+        select(func.min(Invoice.invoice_date), func.max(Invoice.invoice_date))
+    ).one()
+    quarantined_open = (
+        session.scalar(
+            select(func.count(QuarantineRecord.id)).where(
+                QuarantineRecord.resolution_status == "OPEN"
+            )
+        )
+        or 0
+    )
+
+    all_points = [
+        ts
+        for ts in (*ord_agg[1:], trk_lo, trk_hi, inv_lo, inv_hi)
+        if ts is not None
+    ]
+    window_start = min(all_points) if all_points else None
+    window_end = max(all_points) if all_points else None
+    window_days = (
+        round((window_end - window_start).total_seconds() / 86400, 2)
+        if window_start and window_end
+        else 0.0
+    )
+
     sla_breach_count = by_category_cnt.get("SLA_BREACH", 0)
     sla_breach_rate_pct = (
         str(
@@ -96,34 +210,6 @@ def build_financial_summary(session: Session) -> dict[str, Any]:
     )
     overcharges_count = by_category_cnt.get("BILLING_OVERCHARGE", 0)
 
-    # Compute exact dataset observation window across all 3 source systems:
-    # ERP orders (shipped_at, delivered_at, promised_delivery_at, source_updated_at),
-    # Carrier tracking (event_timestamp), and Carrier billing (invoice_date).
-    # Excludes future due_date so payment terms do not inflate the operational window.
-    ts_queries = [
-        select(func.min(Order.shipped_at), func.max(Order.shipped_at)),
-        select(func.min(Order.delivered_at), func.max(Order.delivered_at)),
-        select(func.min(Order.promised_delivery_at), func.max(Order.promised_delivery_at)),
-        select(func.min(Order.source_updated_at), func.max(Order.source_updated_at)),
-        select(func.min(TrackingEvent.event_timestamp), func.max(TrackingEvent.event_timestamp)),
-        select(func.min(Invoice.invoice_date), func.max(Invoice.invoice_date)),
-    ]
-    all_points: list = []
-    for q in ts_queries:
-        lo, hi = session.execute(q).first() or (None, None)
-        if lo is not None:
-            all_points.append(lo)
-        if hi is not None:
-            all_points.append(hi)
-
-    window_start = min(all_points) if all_points else None
-    window_end = max(all_points) if all_points else None
-    window_days = (
-        round((window_end - window_start).total_seconds() / 86400, 2)
-        if window_start and window_end
-        else 0.0
-    )
-
     historical_disputed_billing = (
         by_impact_type.get("OVERCHARGE_EXPOSURE", Decimal("0.0000"))
         + by_impact_type.get("INVALID_BILLING_EXPOSURE", Decimal("0.0000"))
@@ -132,22 +218,15 @@ def build_financial_summary(session: Session) -> dict[str, Any]:
     sla_penalty_exposure = by_impact_type.get(
         "SLA_PENALTY_EXPOSURE", Decimal("0.0000")
     ).quantize(Decimal("0.0001"))
-    non_financial_ops_count = sum(
-        1 for e in exceptions if e.exception_category == "STALLED_SHIPMENT"
-    ) + sum(
-        1
-        for e in exceptions
-        if e.exception_code in ("ORPHAN_TRACKING_EVENT", "CONTRADICTORY_STATUS")
-    )
 
     return {
         "currency": "USD",
         "total_orders": total_orders,
-        "total_exceptions": len(exceptions),
+        "total_exceptions": total_exceptions,
         "sla_breach_count": sla_breach_count,
         "sla_breach_rate_pct": sla_breach_rate_pct,
         "overcharges_count": overcharges_count,
-        "quarantined_open": quarantined_open,
+        "quarantined_open": int(quarantined_open),
         "total_exposure_usd": str(total_exposure.quantize(Decimal("0.0001"))),
         "observation_window": {
             "start_at": window_start.isoformat() if window_start else None,
@@ -178,52 +257,33 @@ def build_financial_summary(session: Session) -> dict[str, Any]:
     }
 
 
-def rank_top_three_fixes(
-    exceptions: list[ReconciliationException],
-    impacts: list[FinancialImpact],
-    exc_by_id: dict,
-) -> list[dict[str, Any]]:
-    """Rank the 3 highest-value corrective actions from actual calculated exposure."""
-    action_defs = {
-        "SLA_BREACH_ENTERPRISE": (
-            "Enterprise SLA improvement & carrier escalation",
-            "FUTURE_SAVINGS",
-        ),
-        "SLA_BREACH_STANDARD": (
-            "Standard-tier SLA routing & transit optimization",
-            "FUTURE_SAVINGS",
-        ),
-        "RATE_OVERCHARGE": (
-            "Carrier billing rate & accessorial dispute recovery",
-            "POTENTIAL_RECOVERY",
-        ),
-        "CANCELLED_ORDER_BILLED": (
-            "Cancelled-shipment billing prevention & credit memo recovery",
-            "POTENTIAL_RECOVERY",
-        ),
-        "DUPLICATE_INVOICE_LOGICAL": (
-            "Duplicate invoice prevention & AP credit recovery",
-            "POTENTIAL_RECOVERY",
-        ),
-        "ORPHAN_INVOICE": (
-            "Orphan invoice investigation & unmatched charge recovery",
-            "POTENTIAL_RECOVERY",
-        ),
-    }
+def rank_top_three_fixes_sql(session: Session) -> list[dict[str, Any]]:
+    """Rank the 3 highest-value corrective actions via SQL aggregation."""
+    rows = session.execute(
+        select(
+            ReconciliationException.exception_code,
+            func.coalesce(func.sum(FinancialImpact.exposure_amount), Decimal("0.0000")),
+            func.count(FinancialImpact.id),
+            func.array_agg(
+                func.distinct(ReconciliationException.carrier_code)
+            ),
+        )
+        .select_from(FinancialImpact)
+        .join(
+            ReconciliationException,
+            ReconciliationException.id == FinancialImpact.exception_id,
+        )
+        .where(ReconciliationException.exception_code.in_(tuple(ACTION_DEFS.keys())))
+        .group_by(ReconciliationException.exception_code)
+    ).all()
 
-    totals: dict[str, Decimal] = defaultdict(lambda: Decimal("0.0000"))
-    counts: dict[str, int] = defaultdict(int)
-    carriers: dict[str, set[str]] = defaultdict(set)
-
-    for imp in impacts:
-        exc = exc_by_id.get(imp.exception_id)
-        if exc is None or exc.exception_code not in action_defs:
-            continue
-        code = exc.exception_code
-        totals[code] += imp.exposure_amount
-        counts[code] += 1
-        if exc.carrier_code:
-            carriers[code].add(exc.carrier_code)
+    totals: dict[str, Decimal] = {}
+    counts: dict[str, int] = {}
+    carriers: dict[str, list[str]] = {}
+    for code, amt, cnt, carrier_arr in rows:
+        totals[code] = Decimal(amt)
+        counts[code] = int(cnt)
+        carriers[code] = sorted(c for c in (carrier_arr or []) if c is not None)
 
     ranked_codes = sorted(
         totals.keys(),
@@ -232,7 +292,7 @@ def rank_top_three_fixes(
 
     recommendations: list[dict[str, Any]] = []
     for rank_idx, code in enumerate(ranked_codes, start=1):
-        title, value_type = action_defs[code]
+        title, value_type = ACTION_DEFS[code]
         amt = totals[code].quantize(Decimal("0.0001"))
         recommendations.append(
             {
@@ -240,7 +300,7 @@ def rank_top_three_fixes(
                 "action_category": code,
                 "recommended_fix": title,
                 "value_type": value_type,
-                "carriers": sorted(carriers[code]),
+                "carriers": carriers[code],
                 "affected_records": counts[code],
                 "amount_usd": str(amt),
                 "calculation_explanation": (

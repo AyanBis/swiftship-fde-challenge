@@ -210,6 +210,9 @@ export const reconciliationApi = {
     carrier_code?: string;
     customer_tier?: string;
     status?: ExceptionStatus;
+    q?: string;
+    sort_by?: "detected_at" | "exposure_desc" | "exposure_asc";
+    include_evidence?: boolean;
     limit?: number;
     offset?: number;
   }) => {
@@ -218,6 +221,9 @@ export const reconciliationApi = {
     if (params?.carrier_code) qs.set("carrier_code", params.carrier_code);
     if (params?.customer_tier) qs.set("customer_tier", params.customer_tier);
     if (params?.status) qs.set("status", params.status);
+    if (params?.q) qs.set("q", params.q);
+    if (params?.sort_by) qs.set("sort_by", params.sort_by);
+    if (params?.include_evidence !== undefined) qs.set("include_evidence", String(params.include_evidence));
     if (params?.limit !== undefined) qs.set("limit", String(params.limit));
     if (params?.offset !== undefined) qs.set("offset", String(params.offset));
     const suffix = qs.toString() ? `?${qs.toString()}` : "";
