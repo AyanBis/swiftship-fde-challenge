@@ -8,7 +8,9 @@ test.describe("SWIFTSHIP End-to-End Operational Journeys", () => {
     page.on("pageerror", (e) => pageErrors.push(e.message));
 
     await page.goto("/dashboard");
-    await expect(page.getByText("Total Dollars at Risk")).toBeVisible();
+    await expect(page.getByText("Cumulative Identified Exposure")).toBeVisible();
+    await expect(page.getByText(/Outstanding Unresolved:/)).toBeVisible();
+    await expect(page.getByText(/Resolved: \$/).first()).toBeVisible();
     await expect(page.getByText("Logistics Operations Control Tower")).toBeVisible();
 
     await page.getByLabel("Filter by carrier").selectOption("DHL");

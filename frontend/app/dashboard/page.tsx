@@ -185,7 +185,7 @@ export default function DashboardPage() {
             <Card>
               <CardContent className="p-4">
                 <p className="text-[11px] uppercase tracking-wider text-[#98a6bc]">
-                  Total Dollars at Risk
+                  Cumulative Identified Exposure
                 </p>
                 <p className="mt-1.5 text-xl font-semibold tabular-nums text-cyan-300">
                   ${Number(summary.total_exposure_usd).toLocaleString("en-US", {
@@ -195,6 +195,9 @@ export default function DashboardPage() {
                 </p>
                 <p className="mt-1 text-[11px] text-[#64748b]">
                   {summary.total_exceptions} exceptions ({summary.currency})
+                  {tower
+                    ? ` · Unresolved: $${tower.outstanding_unresolved_exposure_usd ?? tower.current_exposure_usd} · Resolved: $${tower.resolved_exposure_usd ?? "0.0000"}`
+                    : ""}
                 </p>
               </CardContent>
             </Card>
@@ -281,7 +284,15 @@ export default function DashboardPage() {
                   <span>Open Critical/High: {tower.open_critical_high_exceptions}</span>
                   <span>·</span>
                   <span>
-                    Outstanding: ${tower.outstanding_unresolved_exposure_usd ?? tower.current_exposure_usd}
+                    Identified: ${tower.cumulative_identified_exposure_usd ?? summary.total_exposure_usd}
+                  </span>
+                  <span>·</span>
+                  <span>
+                    Outstanding Unresolved: ${tower.outstanding_unresolved_exposure_usd ?? tower.current_exposure_usd}
+                  </span>
+                  <span>·</span>
+                  <span>
+                    Resolved: ${tower.resolved_exposure_usd ?? "0.0000"}
                   </span>
                 </div>
               </CardHeader>

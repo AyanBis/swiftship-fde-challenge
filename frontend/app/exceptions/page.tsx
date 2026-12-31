@@ -90,14 +90,20 @@ export default function ExceptionsPage() {
             <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[#64748b]" />
             <input
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setOffset(0);
+              }}
               placeholder="Search order ID, key, or summary..."
               className="h-9 w-full rounded-md border border-[#2c3b54] bg-[#090d16] pl-8 pr-3 text-xs text-[#eef2f7] placeholder:text-[#64748b] focus:border-cyan-400 focus:outline-none"
             />
           </div>
           <select
             value={carrier}
-            onChange={(e) => setCarrier(e.target.value)}
+            onChange={(e) => {
+              setCarrier(e.target.value);
+              setOffset(0);
+            }}
             className="h-9 rounded-md border border-[#2c3b54] bg-[#090d16] px-2.5 text-xs text-[#eef2f7]"
           >
             <option value="">All Carriers</option>
@@ -107,7 +113,10 @@ export default function ExceptionsPage() {
           </select>
           <select
             value={tier}
-            onChange={(e) => setTier(e.target.value)}
+            onChange={(e) => {
+              setTier(e.target.value);
+              setOffset(0);
+            }}
             className="h-9 rounded-md border border-[#2c3b54] bg-[#090d16] px-2.5 text-xs text-[#eef2f7]"
           >
             <option value="">All Tiers</option>
@@ -116,7 +125,10 @@ export default function ExceptionsPage() {
           </select>
           <select
             value={category}
-            onChange={(e) => setCategory(e.target.value)}
+            onChange={(e) => {
+              setCategory(e.target.value);
+              setOffset(0);
+            }}
             className="h-9 rounded-md border border-[#2c3b54] bg-[#090d16] px-2.5 text-xs text-[#eef2f7]"
           >
             <option value="">All Exception Types</option>
@@ -127,7 +139,10 @@ export default function ExceptionsPage() {
           </select>
           <select
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setOffset(0);
+            }}
             className="h-9 rounded-md border border-[#2c3b54] bg-[#090d16] px-2.5 text-xs text-[#eef2f7]"
           >
             <option value="">All Statuses</option>
