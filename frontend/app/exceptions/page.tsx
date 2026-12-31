@@ -2,16 +2,18 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertOctagon, ArrowUpDown, ExternalLink, Search } from "lucide-react";
+import { AlertOctagon, ArrowUpDown, ExternalLink, Search, X } from "lucide-react";
 
 import { ExceptionDetailPanel } from "@/components/dashboard/exception-detail-panel";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorState } from "@/components/shared/error-state";
 import { LoadingState } from "@/components/shared/loading-state";
 import { PageHeader } from "@/components/shared/page-header";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { reconciliationApi } from "@/lib/api-client";
 import type {
   ExceptionCategory,
@@ -77,73 +79,95 @@ export default function ExceptionsPage() {
     }
   }
 
+  const activeFiltersCount = [carrier, tier, category, statusFilter, search.trim()].filter(
+    Boolean,
+  ).length;
+
+  function clearFilters() {
+    setCarrier("");
+    setTier("");
+    setCategory("");
+    setStatusFilter("");
+    setSearch("");
+    setOffset(0);
+  }
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Reconciliation Exceptions"
         description={`Showing ${items.length} of ${total} persisted exceptions. Click any row to inspect ERP, tracking, and invoice evidence side by side.`}
+        actions={
+          activeFiltersCount > 0 ? (
+            <Button variant="secondary" size="sm" onClick={clearFilters}>
+              <X className="h-3.5 w-3.5" />
+              Clear filters ({activeFiltersCount})
+            </Button>
+          ) : null
+        }
       />
 
       <Card>
         <CardContent className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-6">
           <div className="relative lg:col-span-2">
             <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[#64748b]" />
-            <input
+            <Input
+              aria-label="Search exceptions"
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
                 setOffset(0);
               }}
               placeholder="Search order ID, key, or summary..."
-              className="h-9 w-full rounded-md border border-[#2c3b54] bg-[#090d16] pl-8 pr-3 text-xs text-[#eef2f7] placeholder:text-[#64748b] focus:border-cyan-400 focus:outline-none"
+              className="pl-8"
             />
           </div>
-          <select
+          <Select
+            aria-label="Filter by carrier"
             value={carrier}
             onChange={(e) => {
               setCarrier(e.target.value);
               setOffset(0);
             }}
-            className="h-9 rounded-md border border-[#2c3b54] bg-[#090d16] px-2.5 text-xs text-[#eef2f7]"
           >
             <option value="">All Carriers</option>
             <option value="DHL">DHL</option>
             <option value="FEDEX">FEDEX</option>
             <option value="UPS">UPS</option>
-          </select>
-          <select
+          </Select>
+          <Select
+            aria-label="Filter by customer tier"
             value={tier}
             onChange={(e) => {
               setTier(e.target.value);
               setOffset(0);
             }}
-            className="h-9 rounded-md border border-[#2c3b54] bg-[#090d16] px-2.5 text-xs text-[#eef2f7]"
           >
             <option value="">All Tiers</option>
             <option value="ENTERPRISE">ENTERPRISE</option>
             <option value="STANDARD">STANDARD</option>
-          </select>
-          <select
+          </Select>
+          <Select
+            aria-label="Filter by exception category"
             value={category}
             onChange={(e) => {
               setCategory(e.target.value);
               setOffset(0);
             }}
-            className="h-9 rounded-md border border-[#2c3b54] bg-[#090d16] px-2.5 text-xs text-[#eef2f7]"
           >
             <option value="">All Exception Types</option>
             <option value="SLA_BREACH">SLA_BREACH</option>
             <option value="BILLING_OVERCHARGE">BILLING_OVERCHARGE</option>
             <option value="STALLED_SHIPMENT">STALLED_SHIPMENT</option>
             <option value="ORPHAN_OR_CONFLICT">ORPHAN_OR_CONFLICT</option>
-          </select>
-          <select
+          </Select>
+          <Select
+            aria-label="Filter by exception status"
             value={statusFilter}
             onChange={(e) => {
               setStatusFilter(e.target.value);
               setOffset(0);
             }}
-            className="h-9 rounded-md border border-[#2c3b54] bg-[#090d16] px-2.5 text-xs text-[#eef2f7]"
           >
             <option value="">All Statuses</option>
             <option value="OPEN">OPEN</option>
@@ -151,7 +175,7 @@ export default function ExceptionsPage() {
             <option value="DISPUTE_READY">DISPUTE_READY</option>
             <option value="ESCALATED">ESCALATED</option>
             <option value="RESOLVED">RESOLVED</option>
-          </select>
+          </Select>
         </CardContent>
       </Card>
 
@@ -198,8 +222,15 @@ export default function ExceptionsPage() {
                   return (
                     <tr
                       key={exc.id}
+                      tabIndex={0}
                       onClick={() => void selectException(exc.id)}
-                      className={`cursor-pointer transition-colors hover:bg-[#151e2e]/60 ${
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          void selectException(exc.id);
+                        }
+                      }}
+                      className={`cursor-pointer transition-colors hover:bg-[#151e2e]/60 focus:bg-[#151e2e]/80 focus:outline-none ${
                         isSelected ? "bg-cyan-500/10" : ""
                       }`}
                     >
@@ -210,15 +241,13 @@ export default function ExceptionsPage() {
                         </div>
                       </td>
                       <td className="px-4 py-2.5">
-                        <Badge variant="cyan">{exc.exception_category}</Badge>
+                        <StatusBadge value={exc.exception_category} />
                       </td>
                       <td className="px-4 py-2.5 font-mono text-[#cbd5e1]">
                         {exc.carrier_code ?? "—"} / {exc.customer_tier ?? "—"}
                       </td>
                       <td className="px-4 py-2.5">
-                        <Badge variant={exc.status === "RESOLVED" ? "emerald" : "neutral"}>
-                          {exc.status}
-                        </Badge>
+                        <StatusBadge value={exc.status} />
                       </td>
                       <td className="px-4 py-2.5 text-right font-mono tabular-nums text-[#eef2f7]">
                         ${impact}

@@ -11,6 +11,8 @@ import { PageHeader } from "@/components/shared/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Select } from "@/components/ui/select";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { diagnosticsApi, reconciliationApi } from "@/lib/api-client";
 import { useOperatorMode } from "@/lib/operator-mode";
 
@@ -369,39 +371,39 @@ export default function DashboardPage() {
             <CardHeader className="flex-wrap gap-3">
               <CardTitle>Exception Explorer (Click Any Row for Evidence)</CardTitle>
               <div className="flex flex-wrap gap-2">
-                <select
+                <Select
                   aria-label="Filter by carrier"
                   value={carrier}
                   onChange={(e) => setCarrier(e.target.value)}
-                  className="h-8 rounded-md border border-[#2c3b54] bg-[#090d16] px-2 text-xs text-[#eef2f7]"
+                  className="h-8"
                 >
                   <option value="">All Carriers</option>
                   <option value="DHL">DHL</option>
                   <option value="FEDEX">FEDEX</option>
                   <option value="UPS">UPS</option>
-                </select>
-                <select
+                </Select>
+                <Select
                   aria-label="Filter by customer tier"
                   value={tier}
                   onChange={(e) => setTier(e.target.value)}
-                  className="h-8 rounded-md border border-[#2c3b54] bg-[#090d16] px-2 text-xs text-[#eef2f7]"
+                  className="h-8"
                 >
                   <option value="">All Tiers</option>
                   <option value="ENTERPRISE">ENTERPRISE</option>
                   <option value="STANDARD">STANDARD</option>
-                </select>
-                <select
+                </Select>
+                <Select
                   aria-label="Filter by exception type"
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
-                  className="h-8 rounded-md border border-[#2c3b54] bg-[#090d16] px-2 text-xs text-[#eef2f7]"
+                  className="h-8"
                 >
                   <option value="">All Exception Types</option>
                   <option value="SLA_BREACH">SLA_BREACH</option>
                   <option value="BILLING_OVERCHARGE">BILLING_OVERCHARGE</option>
                   <option value="STALLED_SHIPMENT">STALLED_SHIPMENT</option>
                   <option value="ORPHAN_OR_CONFLICT">ORPHAN_OR_CONFLICT</option>
-                </select>
+                </Select>
               </div>
             </CardHeader>
             <CardContent className="overflow-x-auto p-0">
@@ -418,8 +420,15 @@ export default function DashboardPage() {
                   {exceptions.map((exc) => (
                     <tr
                       key={exc.id}
+                      tabIndex={0}
                       onClick={() => void handleSelectException(exc.id)}
-                      className={`cursor-pointer hover:bg-[#151e2e]/50 ${
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          void handleSelectException(exc.id);
+                        }
+                      }}
+                      className={`cursor-pointer transition-colors hover:bg-[#151e2e]/50 focus:bg-[#151e2e]/80 focus:outline-none ${
                         selectedDetail?.id === exc.id ? "bg-cyan-500/10" : ""
                       }`}
                     >
@@ -430,7 +439,7 @@ export default function DashboardPage() {
                         </div>
                       </td>
                       <td className="px-4 py-2">
-                        <Badge variant="cyan">{exc.exception_category}</Badge>
+                        <StatusBadge value={exc.exception_category} />
                       </td>
                       <td className="px-4 py-2 font-mono text-[#cbd5e1]">
                         {exc.carrier_code ?? "—"} / {exc.customer_tier ?? "—"}

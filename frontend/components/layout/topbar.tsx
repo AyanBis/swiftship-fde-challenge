@@ -32,12 +32,12 @@ export function Topbar({ onMenuClick }: TopbarProps) {
   );
 
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between border-b border-[#1f2b3e] bg-[#0b101b]/95 px-4 lg:px-6">
-      <div className="flex items-center gap-3">
+    <header className="flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#1f2b3e] bg-[#0b101b]/95 px-4 py-2 lg:px-6">
+      <div className="flex min-w-0 items-center gap-3">
         <button
           type="button"
           onClick={onMenuClick}
-          className="rounded-md border border-[#1f2b3e] p-1.5 text-[#98a6bc] hover:bg-[#151e2e] hover:text-[#eef2f7] lg:hidden"
+          className="rounded-md border border-[#1f2b3e] p-1.5 text-[#98a6bc] hover:bg-[#151e2e] hover:text-[#eef2f7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60 lg:hidden"
           aria-label="Open navigation"
         >
           <Menu className="h-4 w-4" />
@@ -45,7 +45,7 @@ export function Topbar({ onMenuClick }: TopbarProps) {
         <Breadcrumbs />
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
         {isOperator ? (
           <button
             type="button"

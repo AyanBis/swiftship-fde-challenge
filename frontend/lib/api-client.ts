@@ -5,6 +5,7 @@ import type {
   DataDriftResponse,
   ExceptionCategory,
   ExceptionDetailResponse,
+  ExceptionDiagnosisResponse,
   ExceptionListItem,
   ExceptionStatus,
   HealthResponse,
@@ -17,8 +18,11 @@ import type {
   PaginatedExceptionsResponse,
   PaginatedQuarantineResponse,
   PaginatedRunsResponse,
+  QuarantineReplayResponse,
   ReconciliationRunItem,
   ReconciliationSummaryResponse,
+  SimulateDirtyFeedResponse,
+  SimulationCleanupResponse,
   SourceSystemType,
 } from "@/types/api";
 
@@ -195,6 +199,32 @@ export const ingestionApi = {
     }
     return payload as IngestionUploadResponse;
   },
+  replayQuarantine: (
+    quarantineId: string,
+    correctedPayload: Record<string, unknown>,
+    confirm: boolean,
+    notes?: string,
+  ) =>
+    apiFetch<QuarantineReplayResponse>(
+      `/api/v1/ingestion/quarantine/${quarantineId}/replay`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          corrected_payload: correctedPayload,
+          confirm,
+          notes,
+        }),
+      },
+    ),
+  simulateDirtyFeed: (confirm: boolean, runReconciliation = true) =>
+    apiFetch<SimulateDirtyFeedResponse>("/api/v1/ingestion/simulate-dirty-feed", {
+      method: "POST",
+      body: JSON.stringify({ confirm, run_reconciliation: runReconciliation }),
+    }),
+  cleanupSimulation: () =>
+    apiFetch<SimulationCleanupResponse>("/api/v1/ingestion/simulate-dirty-feed", {
+      method: "DELETE",
+    }),
 };
 
 export const reconciliationApi = {
@@ -231,6 +261,11 @@ export const reconciliationApi = {
   },
   getExceptionDetail: (exceptionId: string) =>
     apiFetch<ExceptionDetailResponse>(`/api/v1/reconciliation/exceptions/${exceptionId}`),
+  diagnoseException: (exceptionId: string) =>
+    apiFetch<ExceptionDiagnosisResponse>(
+      `/api/v1/reconciliation/exceptions/${exceptionId}/diagnose`,
+      { method: "POST" },
+    ),
   updateExceptionStatus: (
     exceptionId: string,
     status: ExceptionStatus,
@@ -246,12 +281,14 @@ export const reconciliationApi = {
     ),
   listAuditLogs: (params?: {
     entity_type?: string;
+    entity_id?: string;
     action?: string;
     limit?: number;
     offset?: number;
   }) => {
     const qs = new URLSearchParams();
     if (params?.entity_type) qs.set("entity_type", params.entity_type);
+    if (params?.entity_id) qs.set("entity_id", params.entity_id);
     if (params?.action) qs.set("action", params.action);
     if (params?.limit !== undefined) qs.set("limit", String(params.limit));
     if (params?.offset !== undefined) qs.set("offset", String(params.offset));
