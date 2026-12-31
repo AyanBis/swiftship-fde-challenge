@@ -7,7 +7,8 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorState } from "@/components/shared/error-state";
 import { LoadingState } from "@/components/shared/loading-state";
 import { PageHeader } from "@/components/shared/page-header";
-import { Badge } from "@/components/ui/badge";
+import { Select } from "@/components/ui/select";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ingestionApi } from "@/lib/api-client";
@@ -32,6 +33,8 @@ export default function IngestionPage() {
 
   const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null);
   const [records, setRecords] = useState<RawRecordItem[]>([]);
+  const [recordsLoading, setRecordsLoading] = useState(false);
+  const [recordsError, setRecordsError] = useState<string | null>(null);
   const { isOperator, openUnlockModal } = useOperatorMode();
 
   const loadBatches = useCallback(async () => {
@@ -57,6 +60,10 @@ export default function IngestionPage() {
       setUploadError("Please select a CSV or JSON file.");
       return;
     }
+    if (file.size > 4 * 1024 * 1024) {
+      setUploadError("File exceeds the 4 MB upload limit.");
+      return;
+    }
     setUploading(true);
     setUploadError(null);
     setUploadResult(null);
@@ -73,8 +80,16 @@ export default function IngestionPage() {
 
   async function inspectRecords(batchId: string) {
     setSelectedBatchId(batchId);
-    const res = await ingestionApi.getBatchRecords(batchId, { limit: 50 });
-    setRecords(res.items);
+    setRecordsLoading(true);
+    setRecordsError(null);
+    try {
+      const res = await ingestionApi.getBatchRecords(batchId, { limit: 50 });
+      setRecords(res.items);
+    } catch (err) {
+      setRecordsError(err instanceof Error ? err.message : "Failed to load batch records.");
+    } finally {
+      setRecordsLoading(false);
+    }
   }
 
   return (
@@ -112,16 +127,18 @@ export default function IngestionPage() {
           ) : (
             <form onSubmit={(e) => void handleUpload(e)} className="flex flex-wrap items-end gap-3">
             <div>
-              <label className="mb-1 block text-[11px] text-[#98a6bc]">Source System</label>
-              <select
+              <label htmlFor="source-system-select" className="mb-1 block text-[11px] text-[#98a6bc]">
+                Source System
+              </label>
+              <Select
+                id="source-system-select"
                 value={sourceSystem}
                 onChange={(e) => setSourceSystem(e.target.value as SourceSystemType)}
-                className="h-9 rounded-md border border-[#2c3b54] bg-[#090d16] px-2.5 text-xs text-[#eef2f7]"
               >
                 <option value="ERP_ORDERS">ERP_ORDERS (CSV/JSON)</option>
                 <option value="CARRIER_TRACKING">CARRIER_TRACKING (JSON)</option>
                 <option value="CARRIER_BILLING">CARRIER_BILLING (CSV/JSON)</option>
-              </select>
+              </Select>
             </div>
             <div className="flex-1 min-w-[220px]">
               <label className="mb-1 block text-[11px] text-[#98a6bc]">
@@ -187,16 +204,19 @@ export default function IngestionPage() {
               </thead>
               <tbody className="divide-y divide-[#1f2b3e]">
                 {batches.map((b) => (
-                  <tr key={b.id} className="hover:bg-[#151e2e]/40">
+                  <tr
+                    key={b.id}
+                    className={`transition-colors hover:bg-[#151e2e]/40 ${
+                      selectedBatchId === b.id ? "bg-cyan-500/10" : ""
+                    }`}
+                  >
                     <td className="px-4 py-2.5">
                       <div className="font-mono text-[#eef2f7]">{b.source_system}</div>
-                      <div className="text-[11px] text-[#64748b]">{b.file_name}</div>
+                      <div className="text-[11px] text-[#98a6bc]">{b.file_name}</div>
                     </td>
                     <td className="px-4 py-2.5 font-mono">{b.file_format}</td>
                     <td className="px-4 py-2.5">
-                      <Badge variant={b.status === "COMPLETED" ? "emerald" : "amber"}>
-                        {b.status}
-                      </Badge>
+                      <StatusBadge value={b.status} />
                     </td>
                     <td className="px-4 py-2.5 text-right tabular-nums">{b.total_records}</td>
                     <td className="px-4 py-2.5 text-right tabular-nums text-emerald-300">
@@ -231,6 +251,13 @@ export default function IngestionPage() {
             <CardTitle>Raw Record Lineage ({records.length} shown)</CardTitle>
           </CardHeader>
           <CardContent className="overflow-x-auto p-0">
+            {recordsLoading ? (
+              <div className="p-4">
+                <LoadingState label="Loading batch records..." />
+              </div>
+            ) : recordsError ? (
+              <div className="p-4 text-xs text-rose-400">{recordsError}</div>
+            ) : (
             <table className="w-full text-left text-xs">
               <thead className="border-b border-[#1f2b3e] bg-[#151e2e]/60 text-[#98a6bc]">
                 <tr>
@@ -248,17 +275,16 @@ export default function IngestionPage() {
                       {r.source_record_id ?? "—"}
                     </td>
                     <td className="px-4 py-2">
-                      <Badge variant={r.ingestion_status === "ACCEPTED" ? "emerald" : "amber"}>
-                        {r.ingestion_status}
-                      </Badge>
+                      <StatusBadge value={r.ingestion_status} />
                     </td>
-                    <td className="px-4 py-2 font-mono text-[11px] text-[#64748b]">
+                    <td className="px-4 py-2 font-mono text-[11px] text-[#98a6bc]">
                       {r.payload_hash.slice(0, 16)}...
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            )}
           </CardContent>
         </Card>
       ) : null}

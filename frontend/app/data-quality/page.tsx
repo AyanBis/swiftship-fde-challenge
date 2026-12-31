@@ -1,14 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ShieldCheck } from "lucide-react";
+import { ShieldCheck, X } from "lucide-react";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorState } from "@/components/shared/error-state";
 import { LoadingState } from "@/components/shared/loading-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Select } from "@/components/ui/select";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { diagnosticsApi, ingestionApi } from "@/lib/api-client";
 import type { DataDriftResponse, QuarantineRecordItem, SourceSystemType } from "@/types/api";
 
@@ -54,21 +57,21 @@ export default function DataQualityPage() {
         title="Data Quality & Quarantine"
         description={`${total} quarantined records preserved with exact failure codes, validation stages, and original source payloads.`}
         actions={
-          <div className="flex gap-2">
-            <select
+          <div className="flex flex-wrap gap-2">
+            <Select
+              aria-label="Filter by source system"
               value={sourceFilter}
               onChange={(e) => setSourceFilter(e.target.value)}
-              className="h-9 rounded-md border border-[#2c3b54] bg-[#090d16] px-2.5 text-xs text-[#eef2f7]"
             >
               <option value="">All Sources</option>
               <option value="ERP_ORDERS">ERP_ORDERS</option>
               <option value="CARRIER_TRACKING">CARRIER_TRACKING</option>
               <option value="CARRIER_BILLING">CARRIER_BILLING</option>
-            </select>
-            <select
+            </Select>
+            <Select
+              aria-label="Filter by failure code"
               value={failureFilter}
               onChange={(e) => setFailureFilter(e.target.value)}
-              className="h-9 rounded-md border border-[#2c3b54] bg-[#090d16] px-2.5 text-xs text-[#eef2f7]"
             >
               <option value="">All Failure Codes</option>
               <option value="MALFORMED_DATE">MALFORMED_DATE</option>
@@ -76,7 +79,7 @@ export default function DataQualityPage() {
               <option value="INVALID_AMOUNT">INVALID_AMOUNT</option>
               <option value="UNSUPPORTED_CURRENCY">UNSUPPORTED_CURRENCY</option>
               <option value="CONFLICTING_RECORD">CONFLICTING_RECORD</option>
-            </select>
+            </Select>
           </div>
         }
       />
@@ -131,14 +134,21 @@ export default function DataQualityPage() {
                 {items.map((q) => (
                   <tr
                     key={q.id}
+                    tabIndex={0}
                     onClick={() => setSelected(q)}
-                    className={`cursor-pointer hover:bg-[#151e2e]/50 ${
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setSelected(q);
+                      }
+                    }}
+                    className={`cursor-pointer transition-colors hover:bg-[#151e2e]/50 focus:bg-[#151e2e]/80 focus:outline-none ${
                       selected?.id === q.id ? "bg-cyan-500/10" : ""
                     }`}
                   >
                     <td className="px-4 py-2.5">
                       <div className="font-mono text-[#eef2f7]">{q.source_system}</div>
-                      <div className="font-mono text-[11px] text-[#64748b]">
+                      <div className="font-mono text-[11px] text-[#98a6bc]">
                         {q.source_record_id ?? "Missing ID"}
                       </div>
                     </td>
@@ -146,7 +156,7 @@ export default function DataQualityPage() {
                       {q.validation_stage}
                     </td>
                     <td className="px-4 py-2.5">
-                      <Badge variant="amber">{q.failure_code}</Badge>
+                      <StatusBadge value="QUARANTINED" label={q.failure_code} />
                     </td>
                     <td className="max-w-md truncate px-4 py-2.5 text-[#98a6bc]">
                       {q.failure_reason}
@@ -168,6 +178,10 @@ export default function DataQualityPage() {
             <CardTitle className="font-mono text-xs">
               Quarantine Record Payload — Batch {selected.batch_id}
             </CardTitle>
+            <Button variant="ghost" size="sm" onClick={() => setSelected(null)} aria-label="Close payload inspector">
+              <X className="h-3.5 w-3.5" />
+              Close
+            </Button>
           </CardHeader>
           <CardContent className="grid gap-4 lg:grid-cols-2">
             <div>
