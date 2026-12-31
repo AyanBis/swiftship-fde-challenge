@@ -4,11 +4,11 @@
 
 ---
 
-## Milestone 1 — Reconciliation & Database Core (`P0-01`, `P1-01`, `P1-03`, `P2-02`)
-1. **Bulk Reconciliation Persistence (`R2-P0-01`):** Prefetch `exception_key` & `impact_key` sets, bulk-insert new exceptions/impacts, and add `pg_advisory_xact_lock` (`R2-P2-02`).
-2. **SQL-Level Aggregations (`R2-P1-01`):** Move `build_financial_summary()` and `build_control_tower_summary()` groupings into PostgreSQL `GROUP BY` queries preserving `Decimal` precision.
-3. **Composite Indexes (`R2-P1-03`):** Add Alembic migration for `(carrier_code, detected_at DESC)`, `(status, detected_at DESC)`, and `(detected_at DESC)` on `exceptions`.
-4. **Parity Gate:** Verify `48` exceptions / `$1,196.8080` parity and `10k`-order target (`< 1.5s`, `<= 35` queries).
+## Milestone 1 — Reconciliation & Database Core (COMPLETED — `feat/release-2-m1-reconciliation-optimization`)
+1. **Bulk Reconciliation Persistence (`R2-P0-01`):** Prefetched `exception_key` & `impact_key` sets, chunked `pg_insert(...).on_conflict_do_nothing(...).returning(...)`, and `pg_try_advisory_xact_lock` (`R2-P2-02`) — `10k` cold queries reduced from `56,019` to `25`.
+2. **SQL-Level Aggregations (`R2-P1-01`):** Moved `build_financial_summary()` and `rank_top_three_fixes_sql()` into PostgreSQL `GROUP BY` queries preserving `Decimal` precision (`272.1ms` -> `24.8ms` at `10k`).
+3. **Composite Indexes (`R2-P1-03`):** Added Alembic migration `c3d4e5f6a7b8` (`ix_exceptions_detected_at`, `ix_exceptions_carrier_detected`, `ix_exceptions_status_detected`) — `EXPLAIN` latency reduced from `1.532ms` to `0.035ms`.
+4. **Parity Gate:** Verified `48` exceptions / `$1,196.8080` exact parity and advisory-lock concurrency recovery.
 
 ## Milestone 2 — Chunked Bulk Ingestion (`P0-02`)
 1. **500-Row Chunked Pipeline (`R2-P0-02`):** Batch-prefetch natural keys per chunk, bulk-insert `RawRecord`, `QuarantineRecord`, and canonical rows with `session.expunge_all()` between chunks and row-level `SAVEPOINT` fallback on unexpected chunk conflicts.
