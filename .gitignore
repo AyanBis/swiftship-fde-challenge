@@ -47,3 +47,6 @@ frontend/playwright/.cache/
 .vscode/
 *.swp
 *.swo
+.vercel
+.env*
+tsconfig.tsbuildinfo

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { RefreshCw, UploadCloud } from "lucide-react";
+import { Lock, RefreshCw, UploadCloud } from "lucide-react";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorState } from "@/components/shared/error-state";
@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ingestionApi } from "@/lib/api-client";
+import { useOperatorMode } from "@/lib/operator-mode";
 import type {
   IngestionBatchSummary,
   IngestionUploadResponse,
@@ -31,6 +32,7 @@ export default function IngestionPage() {
 
   const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null);
   const [records, setRecords] = useState<RawRecordItem[]>([]);
+  const { isOperator, openUnlockModal } = useOperatorMode();
 
   const loadBatches = useCallback(async () => {
     setLoading(true);
@@ -93,7 +95,22 @@ export default function IngestionPage() {
           <CardTitle>Upload Source File</CardTitle>
         </CardHeader>
         <CardContent>
-          <form onSubmit={(e) => void handleUpload(e)} className="flex flex-wrap items-end gap-3">
+          {!isOperator ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#243248] bg-[#151e2e]/60 px-3.5 py-3 text-xs text-[#cbd5e1]">
+              <div className="flex items-center gap-2">
+                <Lock className="h-4 w-4 text-cyan-300" />
+                <span>
+                  <strong className="text-[#eef2f7]">Public Viewer Mode:</strong>{" "}
+                  Ingestion history and raw record lineage are readable, while file uploads require Operator Authorization.
+                </span>
+              </div>
+              <Button type="button" variant="secondary" size="sm" onClick={openUnlockModal}>
+                <Lock className="h-3.5 w-3.5" />
+                Unlock Operator Mode
+              </Button>
+            </div>
+          ) : (
+            <form onSubmit={(e) => void handleUpload(e)} className="flex flex-wrap items-end gap-3">
             <div>
               <label className="mb-1 block text-[11px] text-[#98a6bc]">Source System</label>
               <select
@@ -122,6 +139,7 @@ export default function IngestionPage() {
               {uploading ? "Ingesting..." : "Upload & Ingest"}
             </Button>
           </form>
+          )}
 
           {uploadError ? (
             <p className="mt-3 text-xs text-rose-400">{uploadError}</p>

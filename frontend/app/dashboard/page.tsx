@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Activity, Info, Play, RefreshCw } from "lucide-react";
+import { Activity, Info, Lock, Play, RefreshCw } from "lucide-react";
 
 import { ExceptionDetailPanel } from "@/components/dashboard/exception-detail-panel";
 import { ExposureCharts } from "@/components/dashboard/exposure-charts";
@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { diagnosticsApi, reconciliationApi } from "@/lib/api-client";
+import { useOperatorMode } from "@/lib/operator-mode";
 import type {
   ControlTowerResponse,
   ExceptionCategory,
@@ -34,6 +35,7 @@ export default function DashboardPage() {
   const [running, setRunning] = useState(false);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { isOperator, openUnlockModal } = useOperatorMode();
 
   const loadDashboard = useCallback(async () => {
     setLoading(true);
@@ -115,15 +117,27 @@ export default function DashboardPage() {
               <RefreshCw className="h-3.5 w-3.5" />
               Refresh
             </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => void handleRunReconciliation()}
-              disabled={running}
-            >
-              <Play className="h-3.5 w-3.5" />
-              {running ? "Running..." : "Run Reconciliation"}
-            </Button>
+            {isOperator ? (
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => void handleRunReconciliation()}
+                disabled={running}
+              >
+                <Play className="h-3.5 w-3.5" />
+                {running ? "Running..." : "Run Reconciliation"}
+              </Button>
+            ) : (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={openUnlockModal}
+                title="Reconciliation execution requires Operator Authorization"
+              >
+                <Lock className="h-3.5 w-3.5" />
+                Read-Only (Operator Sign-In)
+              </Button>
+            )}
           </>
         }
       />

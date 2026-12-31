@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle2, FileText, Package, Receipt, ShieldAlert } from "lucide-react";
+import { CheckCircle2, FileText, Lock, Package, Receipt, ShieldAlert } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { reconciliationApi } from "@/lib/api-client";
+import { useOperatorMode } from "@/lib/operator-mode";
 import type { ExceptionDetailResponse, ExceptionStatus } from "@/types/api";
 
 interface ExceptionDetailPanelProps {
@@ -28,6 +29,7 @@ export function ExceptionDetailPanel({
 }: ExceptionDetailPanelProps) {
   const [updating, setUpdating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { isOperator, openUnlockModal } = useOperatorMode();
 
   const allowedNext = NEXT_STATUS_MAP[detail.status] ?? [];
 
@@ -69,18 +71,31 @@ export function ExceptionDetailPanel({
             </CardTitle>
           </div>
           <div className="flex flex-wrap gap-2">
-            {allowedNext.map((nextStatus) => (
+            {isOperator ? (
+              allowedNext.map((nextStatus) => (
+                <Button
+                  key={nextStatus}
+                  size="sm"
+                  variant={nextStatus === "RESOLVED" ? "primary" : "secondary"}
+                  disabled={updating}
+                  onClick={() => void handleTransition(nextStatus)}
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  {nextStatus}
+                </Button>
+              ))
+            ) : allowedNext.length > 0 ? (
               <Button
-                key={nextStatus}
+                type="button"
                 size="sm"
-                variant={nextStatus === "RESOLVED" ? "primary" : "secondary"}
-                disabled={updating}
-                onClick={() => void handleTransition(nextStatus)}
+                variant="secondary"
+                onClick={openUnlockModal}
+                title="Lifecycle transitions require Operator Authorization"
               >
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                {nextStatus}
+                <Lock className="h-3.5 w-3.5" />
+                Read-Only (Operator Sign-In for Status Changes)
               </Button>
-            ))}
+            ) : null}
           </div>
         </CardHeader>
         <CardContent className="space-y-3 text-xs">
