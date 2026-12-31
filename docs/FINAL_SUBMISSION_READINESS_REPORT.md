@@ -1,44 +1,63 @@
-# SWIFTSHIP — Final Submission Readiness Report
+# SWIFTSHIP — Final Submission-Readiness Audit Report
 
-**Repository:** `https://github.com/AyanBis/swiftship-fde-challenge` (`main`)  
-**Live Production URL:** `https://swiftship-fde-challenge.vercel.app` (deployed from commit `f231f45`)  
-**Database:** Supabase PostgreSQL (`rwiytqsmyuxiaopuzklu`, Alembic `32f984b4cea4`)  
-**Deployment Status:** Live on Vercel Services with Supabase PostgreSQL & Private Vercel Blob (`swiftship-blob`).
-
----
-
-## 1. Mandatory Requirements (Parts A–D)
-
-- **Part A — Messy Data Ingestion (`15/15` scope)**: **PASS** (`100` orders, `285` tracking events, `99` invoices, `6` webhook duplicates, `17` quarantined records with exact `errors_json`, FX normalization to USD, idempotent batching, 4 MB Vercel-safe upload limit).
-- **Part B — Reconciliation & Financial Impact (`20/20` scope)**: **PASS** (`48` exceptions, `$1,196.8080 USD` across `~9.8` days verified locally and on live Supabase Run `4f32996e-4392-4fc2-a005-fdc7a1a0fb4b`, zero double-counting, Top 3 corrective actions ranked).
-- **Part C — Root-Cause Diagnosis & Customer Emails (`15/15` scope)**: **PASS** (`TOP_THREE_DIAGNOSES.md`, `CUSTOMER_EMAILS.md`, `scripts/validate_email_grounding.py` passes against PostgreSQL).
-- **Part D — Customer Handover & Live Dashboard (`20/20` scope)**: **PASS** (`CUSTOMER_HANDOVER.md` complete; live dashboard at `https://swiftship-fde-challenge.vercel.app` verified via Playwright E2E and public API/security acceptance tests).
+**Audit Date:** 2026-12-31  
+**Repository:** `https://github.com/AyanBis/swiftship-fde-challenge`  
+**Production URL:** `https://swiftship-fde-challenge.vercel.app`  
+**Audited `main` Commit:** `d1767ef1e57afcc1ee0bc5b34d2a0d3f5acb1e6d`  
+**Audit Scope:** Final freeze & submission-readiness verification (no code, schema, env, or deployment changes).
 
 ---
 
-## 2. Product Innovations Implemented
+## 1. Repository & CI Verification
 
-1. **Logistics Operations Control Tower** (`GET /api/v1/diagnostics/control-tower`, `/dashboard`): Separates `cumulative_identified_exposure_usd`, `outstanding_unresolved_exposure_usd`, and `resolved_exposure_usd`, and computes `quarantine_rate_pct` directly from `raw_records` / `quarantine_records` (no retry double-counting).
-2. **Financial Exposure Intelligence** (separating Historical Disputed Billing / Potential One-Time AP Recovery `$511.8080`, Illustrative SLA Penalty Exposure `$685.0000`, Non-Financial Risks `10`, and `9.75`-day observation window across ERP, tracking, and billing timestamps).
-3. **Evidence-First Investigation** (`why_raised`, `recommended_action`, side-by-side ERP/tracking/invoice/policy/FX)
-4. **Deterministic Corrective Action Prioritization**
-5. **Data Contract Drift Detection** (`GET /api/v1/diagnostics/drift`, `/data-quality`): Detects unexpected/renamed columns, missing required columns, unexpected event types (`INVALID_ENUM`), unsupported currencies, and date/amount validation drift.
-
----
-
-## 3. Verification Evidence (Run Twice After Final Code Changes)
-
-- **Backend (`cd backend && .venv/bin/pytest`)**: **50 passed, 0 failed** (Run 1 & Run 2).
-- **Email Grounding (`scripts/validate_email_grounding.py`)**: **PASSED**.
-- **Frontend TypeScript (`tsc --noEmit`)**: **PASSED** (0 errors).
-- **Frontend Unit Tests (`vitest run`)**: **2 passed, 0 failed**.
-- **Frontend Production Build (`next build`)**: **PASSED** (12 routes).
-- **Playwright E2E (`PLAYWRIGHT_BASE_URL=https://swiftship-fde-challenge.vercel.app npx playwright test`)**: **6 passed, 0 failed** (`6.1s` against live production URL).
-- **Live Supabase Baseline (Phase 5A)**: **VERIFIED** (Run `4f32996e-4392-4fc2-a005-fdc7a1a0fb4b`, `48` exceptions, `$1,196.8080 USD`, untouched).
-- **Public Vercel Deployment**: **VERIFIED** (`https://swiftship-fde-challenge.vercel.app` — `/api/health` 200, `/api/health/db` 200 connected, unauthenticated mutations 401, Part D **PASS**).
+| Check | Evidence | Classification |
+|---|---|---|
+| **`main` HEAD & CI** | `main` HEAD is `d1767ef1e57afcc1ee0bc5b34d2a0d3f5acb1e6d`; GitHub Actions Run `52965379755` completed with `success` (`Frontend` & `Backend`) | `PASS` |
+| **README & Screenshots** | `README.md` and all 4 screenshots (`docs/screenshots/01-control-tower.png`, `02-exceptions.png`, `03-investigation.png`, `04-data-quality.png`) are committed on `main` and referenced with valid relative paths | `PASS` |
+| **Secrets & Local Paths** | `.env` / `.env.local` gitignored; zero tracked secret files; `rg -n "/Users/" README.md docs/` returned `NO_LOCAL_PATHS` | `PASS` |
 
 ---
 
-## 4. Remaining Action for Public Submission
+## 2. Production & Operator Security Verification
 
-Deploy `AyanBis/swiftship-fde-challenge` in the Vercel Dashboard with `DATABASE_URL`, `DIRECT_DATABASE_URL`, `DB_POOL_MODE=serverless`, `APP_ENV=production`, `ADMIN_API_KEY`, `CORS_ORIGINS`, and `BLOB_READ_WRITE_TOKEN`, then add the resulting public URL to `README.md`.
+| Check | Evidence | Classification |
+|---|---|---|
+| **Public Read-Only Access** | `GET /api/health` (`200`), `GET /api/health/db` (`200`, `database: connected`), `GET /api/v1/reconciliation/summary` (`200`, `48` exceptions, `$1,196.8080`), `GET /api/v1/reconciliation/audit-logs` (`200`, `2` entries, latest `EXCEPTION_STATUS_TRANSITION`) | `PASS` |
+| **Invalid-Key Rejection** | `POST /api/v1/reconciliation/run` without `X-API-Key` and with `X-API-Key: wrong-key` both returned `401 UNAUTHORIZED` with no credential or stack-trace leakage | `PASS` |
+| **CORS & Error Redaction** | Untrusted `Origin: https://evil.example.com` receives no `Access-Control-Allow-Origin`; `https://swiftship-fde-challenge.vercel.app` is allowed | `PASS` |
+| **Fail-Closed DB Rate Limiting (Isolated)** | `pytest tests/test_rate_limiting.py` (`6 passed`) verifies sliding-window `429`, `Retry-After`, and fail-closed `503` when PostgreSQL is unavailable | `PASS` |
+| **Authorized Operator Mutation (Live Prod)** | Plaintext `ADMIN_API_KEY` is stored as a `Hidden` Vercel `Secret` (not exposed via `vercel env pull`), preventing agent execution of an authenticated production `POST` | `NOT VERIFIED` |
+| **Live Production `429` & `Retry-After`** | `enforce_rate_limit(request)` runs after `ADMIN_API_KEY` validation in `require_mutation_access`; could not be triggered on live Vercel without plaintext `ADMIN_API_KEY` | `NOT VERIFIED` |
+
+---
+
+## 3. Submission Documentation & Demo Assets Verification
+
+| Document / Asset | Evidence | Classification |
+|---|---|---|
+| `README.md` | Complete project overview, architecture, live URL, local setup, API index, security, testing, and embedded screenshots | `PASS` |
+| `docs/CUSTOMER_HANDOVER.md` | Plain-English VP Operations handover with `$1,196.8080` / `$511.8080` / `$685.0000` / `10` financial distinction, Day-1 & 30-day plans | `PASS` |
+| `docs/SYSTEM_DESIGN.md` & `docs/RECONCILIATION_METHODOLOGY.md` | Consistent with modular monolith, `Decimal` / PostgreSQL `NUMERIC(12,4)`, and Release 2 optimizations | `PASS` |
+| `docs/ANTBOX_REQUIREMENT_TRACEABILITY_FINAL.md` | Maps Parts A–D and dashboard deliverables to code, DB tables, and tests | `PASS` |
+| `docs/CUSTOMER_EMAILS.md` & `docs/TOP_THREE_DIAGNOSES.md` | Grounded in PostgreSQL records (`validate_email_grounding.py` passes in CI) | `PASS` |
+| `docs/DEMO_AND_TECHNICAL_QA.md` | 5–7 minute demo script, 10-topic technical Q&A, benchmark table, and retained backlog | `PASS` |
+| `docs/FINAL_RELEASE_RUNBOOK.md` & `docs/FINAL_RELEASE_ACCEPTANCE_CHECKLIST.md` | Records backup SHA-256, isolated restore test, migration `c3d4e5f6a7b8`, deployment `dpl_2oqHRG1EQf1cxkqWdJhf2JeCmkrX`, and live acceptance | `PASS` |
+| `docs/screenshots/01..04-*.png` | All 4 production screenshots present and non-empty (`136K`, `217K`, `217K`, `182K`) | `PASS` |
+
+---
+
+## 4. Accepted Risks
+- **Next.js `15.5.31` & Bundled `postcss@8.4.31`:** Build-time only on trusted local CSS; deferred to Release 3 (`next@16.5.3+` major upgrade) (`ACCEPTED RISK`).
+- **Shared Operator Attribution (`operator:<hash>`):** Shared `ADMIN_API_KEY` attribution retained until multi-user OAuth/JWT is added post-submission (`ACCEPTED RISK`).
+
+---
+
+## 5. Final Conclusion
+
+1. **Repository Status:** Clean on `main` (`d1767ef1e57afcc1ee0bc5b34d2a0d3f5acb1e6d`), CI Run `52965379755` green (`Frontend` & `Backend`), zero secrets or local paths committed.
+2. **Production Status:** Live at `https://swiftship-fde-challenge.vercel.app` (`dpl_2oqHRG1EQf1cxkqWdJhf2JeCmkrX`), Supabase at `c3d4e5f6a7b8 (head)` with verified `48` exceptions and `$1,196.8080` cumulative identified exposure.
+3. **Security Status:** Public read-only access, `401` invalid-key rejection, CORS restrictions, and isolated fail-closed rate-limiting tests all `PASS`; live authenticated `POST` and live `429` triggering are `NOT VERIFIED` solely because the production `ADMIN_API_KEY` secret is masked from CLI pull.
+4. **Documentation Status:** All 10 submission documents and 4 production screenshots are present, consistent, and verified.
+5. **Demo Readiness:** Clean-browser Public Viewer journey requires no API key, all 8 routes render with `0` console errors, and the 5–7 minute demo script + technical Q&A are ready.
+6. **Outstanding Risks:** Deferred Next 15/PostCSS Release 3 upgrade (`ACCEPTED RISK`), shared operator key attribution (`ACCEPTED RISK`), and optional founder-side smoke test of one authenticated mutation with the plaintext `ADMIN_API_KEY`.
+7. **Final Recommendation:** **READY FOR ANTBOX SUBMISSION**

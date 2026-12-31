@@ -19,8 +19,8 @@ test.describe("SWIFTSHIP End-to-End Operational Journeys", () => {
     await firstRow.click();
 
     await expect(page.getByText("ERP Order Record")).toBeVisible();
-    await expect(page.getByText("Tracking Events")).toBeVisible();
-    await expect(page.getByText("Carrier Invoices")).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Tracking Events/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Carrier Invoices/ })).toBeVisible();
     expect(pageErrors).toEqual([]);
   });
 
