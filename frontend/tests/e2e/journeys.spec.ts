@@ -49,7 +49,7 @@ test.describe("SWIFTSHIP End-to-End Operational Journeys", () => {
 
   test("5. Audit trail & Settings health check", async ({ page }) => {
     await page.goto("/audit");
-    await expect(page.getByText("Audit Log Entries")).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Audit Log Entries/ })).toBeVisible();
 
     await page.goto("/settings");
     await expect(page.getByText("Platform Connectivity")).toBeVisible();
