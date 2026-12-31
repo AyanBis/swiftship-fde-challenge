@@ -1,23 +1,32 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  AlertTriangle,
   CheckCircle2,
   Clock,
   FileText,
+  History,
   Lock,
   Package,
   Receipt,
   ShieldAlert,
+  Sparkles,
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { reconciliationApi } from "@/lib/api-client";
 import { useOperatorMode } from "@/lib/operator-mode";
-import type { ExceptionDetailResponse, ExceptionStatus } from "@/types/api";
+import type {
+  AuditLogItem,
+  ExceptionDetailResponse,
+  ExceptionDiagnosisResponse,
+  ExceptionStatus,
+} from "@/types/api";
 
 interface ExceptionDetailPanelProps {
   detail: ExceptionDetailResponse;
@@ -40,6 +49,17 @@ const NEXT_STATUS_MAP: Record<string, ExceptionStatus[]> = {
   RESOLVED: [],
 };
 
+const ACTION_META: Array<{
+  status: ExceptionStatus;
+  label: string;
+  requiresReason: boolean;
+}> = [
+  { status: "INVESTIGATING", label: "Start Investigation", requiresReason: false },
+  { status: "DISPUTE_READY", label: "Approve Dispute", requiresReason: false },
+  { status: "ESCALATED", label: "Escalate", requiresReason: true },
+  { status: "RESOLVED", label: "Mark Resolved", requiresReason: true },
+];
+
 export function ExceptionDetailPanel({
   detail,
   onStatusUpdated,
@@ -47,9 +67,53 @@ export function ExceptionDetailPanel({
   const [updating, setUpdating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [pendingAction, setPendingAction] = useState<{
+    status: ExceptionStatus;
+    label: string;
+    requiresReason: boolean;
+  } | null>(null);
+  const [actionReason, setActionReason] = useState("");
+  const [diagnosis, setDiagnosis] = useState<ExceptionDiagnosisResponse | null>(null);
+  const [diagnosing, setDiagnosing] = useState(false);
+  const [diagError, setDiagError] = useState<string | null>(null);
+  const [auditHistory, setAuditHistory] = useState<AuditLogItem[]>([]);
   const { isOperator, openUnlockModal } = useOperatorMode();
 
   const allowedNext = NEXT_STATUS_MAP[detail.status] ?? [];
+  const availableActions = ACTION_META.filter((a) => allowedNext.includes(a.status));
+
+  const loadAuditHistory = useCallback(async () => {
+    try {
+      const res = await reconciliationApi.listAuditLogs({
+        entity_type: "reconciliation_exception",
+        entity_id: detail.id,
+        limit: 20,
+      });
+      setAuditHistory(res.items);
+    } catch {
+      // Non-blocking audit history fetch
+    }
+  }, [detail.id]);
+
+  useEffect(() => {
+    setDiagnosis(null);
+    setDiagError(null);
+    setPendingAction(null);
+    setActionReason("");
+    void loadAuditHistory();
+  }, [detail.id, loadAuditHistory]);
+
+  async function handleGenerateDiagnosis() {
+    setDiagnosing(true);
+    setDiagError(null);
+    try {
+      setDiagnosis(await reconciliationApi.diagnoseException(detail.id));
+    } catch (err) {
+      setDiagError(err instanceof Error ? err.message : "Failed to generate diagnosis.");
+    } finally {
+      setDiagnosing(false);
+    }
+  }
 
   const timeline = useMemo<TimelineEntry[]>(() => {
     const entries: TimelineEntry[] = [];
@@ -107,17 +171,25 @@ export function ExceptionDetailPanel({
     return entries.sort((a, b) => a.ts.localeCompare(b.ts));
   }, [detail]);
 
-  async function handleTransition(nextStatus: ExceptionStatus) {
+  async function handleConfirmTransition() {
+    if (!pendingAction) return;
+    if (pendingAction.requiresReason && !actionReason.trim()) {
+      setError(`A reason is required to ${pendingAction.label}.`);
+      return;
+    }
     setUpdating(true);
     setError(null);
     setSuccessMsg(null);
     try {
       await reconciliationApi.updateExceptionStatus(
         detail.id,
-        nextStatus,
-        `Status transitioned to ${nextStatus} via Operations UI`,
+        pendingAction.status,
+        actionReason.trim() || `${pendingAction.label} via Operations UI`,
       );
-      setSuccessMsg(`Transitioned exception to ${nextStatus}. Audit log recorded.`);
+      setSuccessMsg(`Completed "${pendingAction.label}" (${pendingAction.status}). Audit log recorded.`);
+      setPendingAction(null);
+      setActionReason("");
+      await loadAuditHistory();
       onStatusUpdated?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to update status.");
@@ -143,17 +215,30 @@ export function ExceptionDetailPanel({
             </CardTitle>
           </div>
           <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              disabled={diagnosing}
+              onClick={() => void handleGenerateDiagnosis()}
+            >
+              <Sparkles className="h-3.5 w-3.5 text-cyan-300" />
+              {diagnosing ? "Diagnosing..." : "Generate Grounded Diagnosis"}
+            </Button>
             {isOperator ? (
-              allowedNext.map((nextStatus) => (
+              availableActions.map((act) => (
                 <Button
-                  key={nextStatus}
+                  key={act.status}
                   size="sm"
-                  variant={nextStatus === "RESOLVED" ? "primary" : "secondary"}
+                  variant={act.status === "RESOLVED" ? "primary" : "secondary"}
                   disabled={updating}
-                  onClick={() => void handleTransition(nextStatus)}
+                  onClick={() => {
+                    setPendingAction(act);
+                    setError(null);
+                  }}
                 >
                   <CheckCircle2 className="h-3.5 w-3.5" />
-                  {nextStatus}
+                  {act.label}
                 </Button>
               ))
             ) : allowedNext.length > 0 ? (
@@ -171,6 +256,47 @@ export function ExceptionDetailPanel({
           </div>
         </CardHeader>
         <CardContent className="space-y-3 text-xs">
+          {pendingAction ? (
+            <div className="space-y-2.5 rounded-md border border-amber-500/30 bg-amber-500/5 p-3">
+              <div className="flex items-center gap-2 font-medium text-amber-200">
+                <AlertTriangle className="h-4 w-4 shrink-0" />
+                Confirm Action: {pendingAction.label} ({detail.status} → {pendingAction.status})
+              </div>
+              <Input
+                aria-label="Action reason"
+                value={actionReason}
+                onChange={(e) => setActionReason(e.target.value)}
+                placeholder={
+                  pendingAction.requiresReason
+                    ? "Enter required resolution or escalation reason..."
+                    : "Optional audit note..."
+                }
+              />
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="primary"
+                  disabled={updating}
+                  onClick={() => void handleConfirmTransition()}
+                >
+                  {updating ? "Saving..." : `Confirm ${pendingAction.label}`}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  disabled={updating}
+                  onClick={() => {
+                    setPendingAction(null);
+                    setActionReason("");
+                  }}
+                >
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          ) : null}
           <p className="leading-relaxed text-[#eef2f7]">
             {detail.why_raised || detail.summary}
           </p>
@@ -373,6 +499,94 @@ export function ExceptionDetailPanel({
           </CardContent>
         </Card>
       </div>
+
+      {diagError ? (
+        <div role="alert" className="rounded border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300">
+          {diagError}
+        </div>
+      ) : null}
+
+      {diagnosis ? (
+        <Card>
+          <CardHeader className="flex-wrap gap-2">
+            <CardTitle className="flex items-center gap-2 text-xs">
+              <Sparkles className="h-4 w-4 text-cyan-300" />
+              Grounded Root-Cause Diagnosis
+            </CardTitle>
+            <div className="flex flex-wrap gap-2">
+              <Badge variant={diagnosis.source === "llm" ? "cyan" : "emerald"}>
+                {diagnosis.source === "llm" ? "LLM (Grounding Verified)" : "Deterministic Template Fallback"}
+              </Badge>
+              <Badge variant="neutral">Confidence: {diagnosis.confidence}</Badge>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-2.5 text-xs">
+            <p className="text-[#eef2f7]">{diagnosis.root_cause}</p>
+            <div className="grid gap-2 rounded border border-[#1f2b3e] bg-[#151e2e]/50 p-3 sm:grid-cols-3">
+              <div>
+                <span className="block text-[10px] uppercase text-[#98a6bc]">Expected (USD)</span>
+                <span className="font-mono tabular-nums text-[#eef2f7]">
+                  ${diagnosis.expected_vs_actual_usd.expected_usd ?? "0.0000"}
+                </span>
+              </div>
+              <div>
+                <span className="block text-[10px] uppercase text-[#98a6bc]">Actual (USD)</span>
+                <span className="font-mono tabular-nums text-[#eef2f7]">
+                  ${diagnosis.expected_vs_actual_usd.actual_usd ?? "0.0000"}
+                </span>
+              </div>
+              <div>
+                <span className="block text-[10px] uppercase text-[#98a6bc]">Authoritative Impact</span>
+                <span className="font-mono tabular-nums font-semibold text-emerald-300">
+                  ${diagnosis.financial_impact_usd}
+                </span>
+              </div>
+            </div>
+            <div className="text-[11px] text-[#cbd5e1]">
+              <strong className="text-[#eef2f7]">Evidence Refs:</strong>{" "}
+              <span className="font-mono">{diagnosis.evidence_references.join(", ") || "None"}</span>
+            </div>
+            {diagnosis.missing_evidence.length > 0 ? (
+              <div className="text-[11px] text-amber-300">
+                <strong>Missing Evidence:</strong> {diagnosis.missing_evidence.join(" · ")}
+              </div>
+            ) : null}
+            <p className="text-[11px] text-[#98a6bc]">{diagnosis.authority_note}</p>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {auditHistory.length > 0 ? (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-xs">
+              <History className="h-4 w-4 text-cyan-300" />
+              Case Action &amp; Audit History ({auditHistory.length})
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2 text-xs">
+            {auditHistory.map((log) => (
+              <div
+                key={log.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#1f2b3e] bg-[#151e2e]/40 px-3 py-2"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant="cyan">{log.action}</Badge>
+                  <span className="font-mono text-[#eef2f7]">
+                    {String(log.previous_state?.status ?? "—")} → {String(log.new_state?.status ?? "—")}
+                  </span>
+                  {log.metadata_json?.notes ? (
+                    <span className="text-[#98a6bc]">· {String(log.metadata_json.notes)}</span>
+                  ) : null}
+                </div>
+                <div className="font-mono text-[11px] text-[#98a6bc]">
+                  {log.actor} · {log.occurred_at}
+                </div>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      ) : null}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>

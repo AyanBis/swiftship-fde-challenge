@@ -19,6 +19,10 @@ from app.models.reconciliation import (
     ReconciliationException,
     ReconciliationRun,
 )
+from app.reconciliation.diagnosis import (
+    ExceptionDiagnosisResponse,
+    generate_exception_diagnosis,
+)
 from app.reconciliation.engine import run_reconciliation
 from app.reconciliation.intelligence import build_financial_summary
 from app.reconciliation.lifecycle import transition_exception_status
@@ -389,6 +393,19 @@ def get_reconciliation_exception(
     )
 
 
+@router.post(
+    "/exceptions/{exception_id}/diagnose",
+    response_model=ExceptionDiagnosisResponse,
+    summary="Generate grounded LLM or deterministic fallback diagnosis for an exception",
+)
+def diagnose_reconciliation_exception(
+    exception_id: uuid.UUID,
+    db: Session = Depends(get_db),
+) -> ExceptionDiagnosisResponse:
+    detail = get_reconciliation_exception(exception_id, db)
+    return generate_exception_diagnosis(detail.model_dump())
+
+
 @router.patch(
     "/exceptions/{exception_id}/status",
     response_model=ExceptionListItem,
@@ -431,6 +448,7 @@ def update_exception_status(
 )
 def list_audit_logs(
     entity_type: str | None = Query(default=None),
+    entity_id: str | None = Query(default=None),
     action: str | None = Query(default=None),
     limit: int = Query(default=50, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
@@ -441,6 +459,9 @@ def list_audit_logs(
     if entity_type:
         stmt = stmt.where(AuditLog.entity_type == entity_type)
         count_stmt = count_stmt.where(AuditLog.entity_type == entity_type)
+    if entity_id:
+        stmt = stmt.where(AuditLog.entity_id == entity_id)
+        count_stmt = count_stmt.where(AuditLog.entity_id == entity_id)
     if action:
         stmt = stmt.where(AuditLog.action == action)
         count_stmt = count_stmt.where(AuditLog.action == action)

@@ -108,3 +108,52 @@ class IngestionHealthResponse(BaseModel):
     total_batches: int
     total_quarantined_open: int
     timestamp: datetime
+
+
+class QuarantineReplayRequest(BaseModel):
+    corrected_payload: dict[str, Any]
+    confirm: bool = False
+    notes: str | None = Field(default=None, max_length=500)
+
+
+class QuarantineReplayResponse(BaseModel):
+    quarantine_id: uuid.UUID
+    replay_status: Literal["REPROCESSED", "FAILED"]
+    resolution_status: str
+    replay_batch_id: uuid.UUID
+    outcome_status: str
+    message: str
+
+
+class SimulateDirtyFeedRequest(BaseModel):
+    confirm: bool = False
+    run_reconciliation: bool = True
+
+
+class SimulationFeedResult(BaseModel):
+    label: str
+    source_system: str
+    status: str
+    batch_id: uuid.UUID | None = None
+    total_records: int = 0
+    valid_records: int = 0
+    duplicate_records: int = 0
+    quarantined_records: int = 0
+    detail: str
+
+
+class SimulateDirtyFeedResponse(BaseModel):
+    simulation_tag: str
+    feeds: list[SimulationFeedResult]
+    reconciliation_run_id: uuid.UUID | None = None
+    exceptions_created: int = 0
+    message: str
+
+
+class SimulationCleanupResponse(BaseModel):
+    deleted_batches: int
+    deleted_orders: int
+    deleted_tracking_events: int
+    deleted_invoices: int
+    deleted_exceptions: int
+    message: str

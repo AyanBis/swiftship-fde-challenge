@@ -297,3 +297,57 @@ export interface PaginatedAuditLogsResponse {
   offset: number;
   items: AuditLogItem[];
 }
+
+export interface QuarantineReplayResponse {
+  quarantine_id: string;
+  replay_status: "REPROCESSED" | "FAILED";
+  resolution_status: string;
+  replay_batch_id: string;
+  outcome_status: string;
+  message: string;
+}
+
+export interface SimulationFeedResult {
+  label: string;
+  source_system: string;
+  status: string;
+  batch_id: string | null;
+  total_records: number;
+  valid_records: number;
+  duplicate_records: number;
+  quarantined_records: number;
+  detail: string;
+}
+
+export interface SimulateDirtyFeedResponse {
+  simulation_tag: string;
+  feeds: SimulationFeedResult[];
+  reconciliation_run_id: string | null;
+  exceptions_created: number;
+  message: string;
+}
+
+export interface SimulationCleanupResponse {
+  deleted_batches: number;
+  deleted_orders: number;
+  deleted_tracking_events: number;
+  deleted_invoices: number;
+  deleted_exceptions: number;
+  message: string;
+}
+
+export interface ExceptionDiagnosisResponse {
+  exception_id: string;
+  root_cause: string;
+  evidence_references: string[];
+  relevant_timestamps: string[];
+  expected_vs_actual_usd: Record<string, string>;
+  financial_impact_usd: string;
+  recommended_next_action: string;
+  confidence: "HIGH" | "MEDIUM" | "LOW";
+  missing_evidence: string[];
+  source: "llm" | "deterministic_fallback";
+  grounding_verified: boolean;
+  fallback_reason: string | null;
+  authority_note: string;
+}
