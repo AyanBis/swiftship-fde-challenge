@@ -290,7 +290,11 @@ def replay_quarantined_record(
             status_code=status.HTTP_400_BAD_REQUEST,
         )
 
-    q = db.get(QuarantineRecord, quarantine_id)
+    q = db.scalar(
+        select(QuarantineRecord)
+        .where(QuarantineRecord.id == quarantine_id)
+        .with_for_update()
+    )
     if q is None:
         raise AppError(
             message=f"Quarantine record '{quarantine_id}' not found.",
@@ -556,10 +560,7 @@ def cleanup_simulation_records(
     ).rowcount or 0
     del_batches = db.execute(
         delete(IngestionBatch).where(
-            or_(
-                IngestionBatch.file_name.like("simulate_dirty_feed_%"),
-                IngestionBatch.file_name.like("replay_%"),
-            )
+            IngestionBatch.file_name.like("simulate_dirty_feed_%")
         )
     ).rowcount or 0
 

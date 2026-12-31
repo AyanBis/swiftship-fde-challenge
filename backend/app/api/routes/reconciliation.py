@@ -421,6 +421,7 @@ def update_exception_status(
         select(ReconciliationException)
         .options(selectinload(ReconciliationException.financial_impacts))
         .where(ReconciliationException.id == exception_id)
+        .with_for_update(of=ReconciliationException)
     )
     if exc is None:
         raise AppError(

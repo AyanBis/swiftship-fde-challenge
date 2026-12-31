@@ -37,6 +37,7 @@ class ExceptionDiagnosisResponse(BaseModel):
 
 _ID_TOKEN_RE = re.compile(r"\b(?:ORD|TRK|INV|EVT|SIM-ORD|SIM-TRK|SIM-INV|SIM-EVT)-[A-Za-z0-9_-]+\b")
 _DOLLAR_RE = re.compile(r"\$([0-9]+(?:\.[0-9]+)?)")
+_ISO_DATE_RE = re.compile(r"\b\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?\b")
 
 
 def _collect_allowed_evidence(detail: dict[str, Any]) -> tuple[set[str], set[Decimal], list[str]]:
@@ -106,19 +107,27 @@ def validate_grounded_diagnosis(
     candidate: dict[str, Any],
     detail: dict[str, Any],
 ) -> None:
-    """Reject fabricated identifiers or ungrounded monetary figures against persisted evidence."""
-    allowed_ids, allowed_amounts, _ = _collect_allowed_evidence(detail)
+    """Reject fabricated identifiers, unsupported timestamps, or ungrounded monetary figures."""
+    allowed_ids, allowed_amounts, allowed_ts_list = _collect_allowed_evidence(detail)
+    allowed_ts_blob = " ".join(allowed_ts_list)
+    allowed_dates = set(_ISO_DATE_RE.findall(allowed_ts_blob))
+    allowed_date_prefixes = {d[:10] for d in allowed_dates}
 
     text_blobs = [
         str(candidate.get("root_cause") or ""),
         str(candidate.get("recommended_next_action") or ""),
         " ".join(str(x) for x in (candidate.get("evidence_references") or [])),
+        " ".join(str(x) for x in (candidate.get("relevant_timestamps") or [])),
     ]
     combined = " ".join(text_blobs)
 
     for token in _ID_TOKEN_RE.findall(combined):
         if token not in allowed_ids:
             raise GroundingValidationError(f"Fabricated identifier cited: {token}")
+
+    for ts_token in _ISO_DATE_RE.findall(combined):
+        if ts_token not in allowed_ts_blob and ts_token[:10] not in allowed_date_prefixes:
+            raise GroundingValidationError(f"Unsupported timestamp cited: {ts_token}")
 
     for raw_num in _DOLLAR_RE.findall(combined):
         try:
