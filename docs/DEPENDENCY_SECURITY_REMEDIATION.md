@@ -13,7 +13,8 @@ Baseline `npm audit --omit=dev` reported **4 production vulnerabilities** (`1` c
 |---|---|---|---|---|
 | `next` | `15.1.6` | `15.5.31` | Critical RCE/Auth Bypass/SSRF/DoS advisories (`GHSA-f82v-jwr5-mffw`, `GHSA-9qr9-h5gf-34mp`, `GHSA-p293-qw3h-jr36`, `GHSA-2xp9-vwfh-vxw4`, `GHSA-2464-fhr4-w9xw`, etc.) | Smallest compatible Next.js `15.x` patch release (`isSemVerMajor: false`). |
 | `sharp` (transitive via `next`) | `<0.35.5` | Patched via `next@15.5.31` | `GHSA-f88m-g3jw-g9cj`, `GHSA-rgj7-g3m4-5g8c`, `GHSA-wq5f-xc86-pv6w` (high) | Resolved cleanly by `next@15.5.31`. |
-| `zod` | `^3.24.1` (`3.25.76`) | `4.6.7` | `GHSA-mrhx-c7xc-m3w5` (high — memory exhaustion on constrained collections) | Upgraded with `--legacy-peer-deps` due to `@hookform/resolvers@^3.9.1` peer range; `zod` is not yet imported in `frontend/` runtime code. |
+| `zod` | `^3.24.1` (`3.25.76`) | `4.6.7` | `GHSA-mrhx-c7xc-m3w5` (high — memory exhaustion on constrained collections) | Upgraded `@hookform/resolvers` to `^7.1.2` for clean `zod@4` peer compatibility; `npm ci` passes without `--legacy-peer-deps`. |
+| `vitest` & `@vitejs/plugin-react` (dev) | `^2.1.8` / `^4.3.4` | `^4.1.2` / `^5.0.0` | Eliminated all 3 dev-only critical advisories in `vitest`/`vite`/`tinypool` | `npm audit` (all dev+prod) now has **`0` criticals**. |
 
 ### Remaining Frontend Advisories (Documented & Mitigated)
 After upgrading to `next@15.5.31` and `zod@4.6.7`, `npm audit --omit=dev` reports **0 critical** and **2 remaining** advisories (`1` high `postcss`, `1` moderate `next`):

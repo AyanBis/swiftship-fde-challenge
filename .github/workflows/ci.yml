@@ -6,15 +6,26 @@ on:
       - main
       - development
       - "feat/**"
+      - "fix/**"
   pull_request:
     branches:
       - main
       - development
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   backend:
-    name: Backend (Pytest, Migrations, Pip-Audit)
+    name: Backend (Pytest, Migrations, Grounding, Pip-Audit)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
     services:
       postgres:
         image: postgres:16-alpine
@@ -34,13 +45,12 @@ jobs:
       DATABASE_URL: postgresql+psycopg://swiftship:swiftship_local_dev@127.0.0.1:5432/swiftship_test
       DIRECT_DATABASE_URL: postgresql+psycopg://swiftship:swiftship_local_dev@127.0.0.1:5432/swiftship_test
       TEST_DATABASE_URL: postgresql+psycopg://swiftship:swiftship_local_dev@127.0.0.1:5432/swiftship_test
-      ADMIN_API_KEY: ci-test-admin-key
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: "3.12"
           cache: pip
@@ -52,8 +62,10 @@ jobs:
           pip install -r backend/requirements.txt
           pip install pip-audit
 
-      - name: Audit Python dependencies
-        run: pip-audit -r backend/requirements.txt
+      - name: Verify Python dependency consistency and advisories
+        run: |
+          pip check
+          pip-audit -r backend/requirements.txt
 
       - name: Run Alembic migrations
         working-directory: backend
@@ -63,25 +75,48 @@ jobs:
         working-directory: backend
         run: pytest -q --tb=short
 
+      - name: Seed isolated DB and verify email grounding
+        working-directory: backend
+        run: |
+          python -c "
+          from datetime import datetime, timezone
+          from pathlib import Path
+          from sqlalchemy.orm import Session
+          from app.database.session import get_engine
+          from app.seed.loader import load_seed_dataset, reset_database_tables, seed_illustrative_policies
+          from app.reconciliation.engine import run_reconciliation
+          with Session(get_engine()) as s:
+              reset_database_tables(s)
+              seed_illustrative_policies(s)
+              load_seed_dataset(s, Path('../data/seed'))
+              s.flush()
+              run_reconciliation(s, reference_time=datetime(2026, 12, 10, 0, 0, tzinfo=timezone.utc))
+              s.commit()
+          "
+          python ../scripts/validate_email_grounding.py
+
   frontend:
     name: Frontend (Lint, Typecheck, Vitest, Build, Audit)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
     defaults:
       run:
         working-directory: frontend
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
 
-      - name: Set up Node.js 20
-        uses: actions/setup-node@v4
+      - name: Set up Node.js 22
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          node-version: "20"
+          node-version: "22"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      - name: Install frontend dependencies
-        run: npm ci --legacy-peer-deps
+      - name: Install frontend dependencies cleanly
+        run: npm ci
 
       - name: Run ESLint
         run: npm run lint
